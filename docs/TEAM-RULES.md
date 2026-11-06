@@ -78,6 +78,7 @@ CI 门禁或本文的 CR 勾选项兜底。定位与快速开始见 [README](../
 - [ ] 写路径全部经 action；无直接改 state / getState 引用外泄
 - [ ] 异步 action 的竞态已考虑（参考 RECIPES / createRaceGuard）
 - [ ] 测试：核心语义有单测；页面进出压测无订阅增长（模板见测试辅助）
+- [ ] 文档改动已过 `node scripts/docs-lint.mjs`（编码/标题/表格/链接/索引）
 ```
 
 ## 测试辅助等价方案

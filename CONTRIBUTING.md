@@ -82,6 +82,8 @@ pnpm run format:check # prettier --check
 
 文档里只能出现真实存在的导出与入口；示例中的名字必须与 `types/**/*.d.ts` 一致。
 
+- 文档改动须过 `node scripts/docs-lint.mjs`：编码与换行、单 H1 与标题层级、表格列数、相对链接、`docs/README.md` 索引覆盖；PR 上由 `.github/workflows/docs-check.yml` 执行。
+
 `tests/unit/docs.test.ts` 会检查：相对链接与锚点可解析、已删除能力不再出现、
 Store 公开成员与入口运行时导出都在 `docs/API.md` 登记、代码围栏成对。
 

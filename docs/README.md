@@ -37,3 +37,7 @@
 | [examples/miniprogram](../examples/miniprogram)    | 可直接用微信开发者工具打开的原生 demo（App / Page / Component + 插件） |
 | [bench/README.md](../bench/README.md)              | 仓库内部性能基准：只测 `dist-weapp`，不发布、不进 CI                   |
 | [skills/tallystore](../skills/tallystore/SKILL.md) | 面向 AI 助手的检索层：使用规则、常见坑与文件指针                       |
+
+## 文档校验
+
+改动文档后运行 `node scripts/docs-lint.mjs`（零依赖，Node 18+）：校验编码与换行、单 H1 与标题层级、表格列数、相对链接、`docs/` 索引覆盖，以及需求文档的头部字段与验收标准；PR 上由 `.github/workflows/docs-check.yml` 执行同一命令。

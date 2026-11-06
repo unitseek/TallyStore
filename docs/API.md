@@ -2,7 +2,7 @@
 
 按入口组织。签名以包内 `types/**/*.d.ts` 为准；这里给入口、签名与默认值。用法见
 [GUIDE](./GUIDE.md)，分层与取舍见 [ARCHITECTURE](./ARCHITECTURE.md)，易误用边界见
-[skills/tallystore](../skills/tallystore/SKILL.md)。
+[.agents/skills/tallystore](../.agents/skills/tallystore/SKILL.md)。
 
 ## 本文内容
 

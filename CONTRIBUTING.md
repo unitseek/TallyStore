@@ -78,7 +78,7 @@ pnpm run format:check # prettier --check
 | `docs/PERFORMANCE.md`                | 使用侧成本模型与开关                               |
 | `docs/RECIPES.md`                    | 可复制配方                                         |
 | `SECURITY.md` / `CODE_OF_CONDUCT.md` | 安全报告与社区准则                                 |
-| `skills/tallystore/`                 | 面向 AI 助手的检索层：规则、常见坑、文件指针       |
+| `.agents/skills/tallystore/`         | 面向 AI 助手的检索层：规则、常见坑、文件指针       |
 
 文档里只能出现真实存在的导出与入口；示例中的名字必须与 `types/**/*.d.ts` 一致。
 
@@ -92,7 +92,7 @@ Store 公开成员与入口运行时导出都在 `docs/API.md` 登记、代码�
 分支模型：`develop` 做日常集成，`main` 只放发布提交。
 
 1. 在 `develop` 确认 CI 全绿、工作树干净
-2. 改 `package.json` 的 `version`，同步 README / SECURITY / `skills/tallystore/SKILL.md` 的版本描述
+2. 改 `package.json` 的 `version`，同步 README / SECURITY / `.agents/skills/tallystore/SKILL.md` 的版本描述
 3. 在 `CHANGELOG.md` 顶部加新节
 4. 合并 `develop` → `main`（发布提交只进 main）
 5. 在 `main` 执行 `pnpm run typecheck && pnpm run typecheck:tests && pnpm run build && pnpm run test:ci && pnpm run check:publish && pnpm run check:boundary examples/miniprogram && pnpm run size:gate && pnpm run check:repro && pnpm run api:report -- --check && pnpm run check:privacy`

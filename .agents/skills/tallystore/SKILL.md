@@ -76,7 +76,7 @@ TallyStore 是原生微信小程序的状态管理库：Store + 三端集成 + �
     **Skyline**：集成选项 `schedule` 默认 `'auto'`——实例 `renderer === 'skyline'` 时把同一 tick 的多次
     映射写入合并为一次 `setData`，其它宿主逐次同步；`'sync'` 强制逐次、`'microtask'` 强制合并。初始
     映射始终同步交付；卸载 / 重入 / `detached` 丢弃未交付的写入。配置与限制见
-    [COMPATIBILITY](../../docs/COMPATIBILITY.md)，示例见 [RECIPES](../../docs/RECIPES.md)。
+    [COMPATIBILITY](../../../docs/COMPATIBILITY.md)，示例见 [RECIPES](../../../docs/RECIPES.md)。
 
 11. **持久化后端必须同步且三方法齐备**：`{ getItem, setItem, removeItem }`；显式传入的后端缺方法
     会在安装期抛错，永不静默改用其他后端。不传时默认用 `WxStorageBackend`；`wx` 同步存储不可用时

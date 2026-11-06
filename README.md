@@ -188,7 +188,7 @@ pnpm run bench:compare # 与基线比较，超容差的 case 报告并失败
 | [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)       | 社区行为准则             |
 | [CHANGELOG.md](./CHANGELOG.md)                   | 版本变更                 |
 
-面向 AI 助手的检索型参考在 [skills/tallystore](./skills/tallystore)：规则、常见坑与文件指针。
+面向 AI 助手的检索型参考在 [.agents/skills/tallystore](./.agents/skills/tallystore)：规则、常见坑与文件指针。
 
 ## Community
 

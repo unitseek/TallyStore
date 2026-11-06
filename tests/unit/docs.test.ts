@@ -31,9 +31,9 @@ const DOC_FILES = [
   'docs/RECIPES.md',
   'examples/miniprogram/README.md',
   'examples/miniprogram/e2e/README.md',
-  'skills/tallystore/SKILL.md',
-  'skills/tallystore/references/core-semantics.md',
-  'skills/tallystore/references/plugins-semantics.md',
+  '.agents/skills/tallystore/SKILL.md',
+  '.agents/skills/tallystore/references/core-semantics.md',
+  '.agents/skills/tallystore/references/plugins-semantics.md',
 ]
 
 /** GitHub 风格标题锚点：保留字母/数字/汉字，空格转连字符，去掉标点 */

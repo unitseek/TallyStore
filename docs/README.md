@@ -30,15 +30,16 @@
 | [ISSUE-TRIAGE](./ISSUE-TRIAGE.md)                     | 问题分级、响应时效、支持窗口与 EOL       |
 | [双渲染器冒烟](./quality/dual-renderer-smoke.md)      | DevTools/真机 × WebView/Skyline 记录模板 |
 | [版本化文档](./versions/README.md)                    | 按 minor 归档的文档入口与旧版快照规则    |
+| [v0.1 版本化文档](./versions/v0.1/README.md)          | v0.1 文档入口与 Git tag 快照说明         |
 | [CODE_OF_CONDUCT](../CODE_OF_CONDUCT.md)              | 社区行为准则                             |
 
 ## 示例、基准与检索
 
-| 位置                                               | 一句话                                                                 |
-| -------------------------------------------------- | ---------------------------------------------------------------------- |
-| [examples/miniprogram](../examples/miniprogram)    | 可直接用微信开发者工具打开的原生 demo（App / Page / Component + 插件） |
-| [bench/README.md](../bench/README.md)              | 仓库内部性能基准：只测 `dist-weapp`，不发布、不进 CI                   |
-| [skills/tallystore](../skills/tallystore/SKILL.md) | 面向 AI 助手的检索层：使用规则、常见坑与文件指针                       |
+| 位置                                                               | 一句话                                                                 |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [examples/miniprogram](../examples/miniprogram)                    | 可直接用微信开发者工具打开的原生 demo（App / Page / Component + 插件） |
+| [bench/README.md](../bench/README.md)                              | 仓库内部性能基准：只测 `dist-weapp`，不发布、不进 CI                   |
+| [.agents/skills/tallystore](../.agents/skills/tallystore/SKILL.md) | 面向 AI 助手的检索层：使用规则、常见坑与文件指针                       |
 
 ## 文档校验
 

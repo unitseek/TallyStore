@@ -64,6 +64,6 @@ store.use(metricsPlugin({ sink: { report: (event) => monitor.send(event) }, samp
 ## 相关文档
 
 - [`../SKILL.md`](../SKILL.md)
-- [`../../../docs/GUIDE.md`](../../../docs/GUIDE.md)
-- [`../../../docs/API.md`](../../../docs/API.md)
-- [`../../../docs/PERFORMANCE.md`](../../../docs/PERFORMANCE.md)
+- [`../../../docs/GUIDE.md`](../../../../docs/GUIDE.md)
+- [`../../../docs/API.md`](../../../../docs/API.md)
+- [`../../../docs/PERFORMANCE.md`](../../../../docs/PERFORMANCE.md)

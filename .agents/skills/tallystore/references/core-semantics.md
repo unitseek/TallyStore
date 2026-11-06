@@ -122,7 +122,7 @@
 - **Skyline**：`schedule` 默认 `'auto'`——实例 `renderer === 'skyline'` 时同一 tick 的多次映射写入合并为
   一次 `setData`，其它宿主逐次同步；`'sync'` 强制逐次、`'microtask'` 强制合并。初始映射始终同步交付，
   `onLoad` / `attached` 内可立即读到；卸载、重入、`detached` 会丢弃未交付的合并写入。配置与限制见
-  [COMPATIBILITY](../../../docs/COMPATIBILITY.md)，示例见 [RECIPES](../../../docs/RECIPES.md)。
+  [COMPATIBILITY](../../../../docs/COMPATIBILITY.md)，示例见 [RECIPES](../../../../docs/RECIPES.md)。
 
 ## 6. 插件与持久化
 
@@ -147,5 +147,5 @@
 ## 相关文档
 
 - [`../SKILL.md`](../SKILL.md)
-- [`../../../docs/GUIDE.md`](../../../docs/GUIDE.md)
-- [`../../../docs/API.md`](../../../docs/API.md)
+- [`../../../docs/GUIDE.md`](../../../../docs/GUIDE.md)
+- [`../../../docs/API.md`](../../../../docs/API.md)

@@ -7,15 +7,13 @@
  * - UTF-8 无 BOM；换行不混用且统一 LF（.gitattributes: eol=lf）；文件末尾有换行；
  * - 每个 md 恰好一个 H1（跳过代码围栏）；标题层级不跳级；
  * - 管道表列数一致（支持 Markdown 转义的竖线）；
- * - 相对链接可解析（跳过 http(s)/mailto/锚点；skills/ 现状为既有基线，记 WARN）；
+ * - 相对链接可解析（跳过 http(s)/mailto/锚点）；
  * - 0 字节 md、未命名/新建文件；
  * - docs/README.md 是否登记 docs/ 下全部 md（索引自述豁免；缺失记 WARN，待负责人决定）；
  * - 需求文档 wiki/原生微信小程序自研状态管理库需求文档.md：
  *   必须有「文档状态」「文档版本」头部字段，以及「验收标准」节（至少 5 条 - [ ] AC-xx）。
  *
  * 退出码：存在 ERROR 时为 1；--strict 时存在 WARN 也为 1。
- * 说明：本仓库 skills/tallystore 处于既有删除基线（未提交），指向 skills/ 的链接不阻断本门禁，
- * 由负责人随 skills 迁移一并更新。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -112,11 +110,7 @@ function checkFile(p) {
     S.links++
     const target = path.resolve(path.dirname(p), decodeURIComponent(g))
     if (fs.existsSync(target)) continue
-    if (/(^|\/)skills\//.test(g) || /^skills\//.test(g)) {
-      warn(rp + ': 既有基线死链（skills/ 已删除，待随 skills 迁移更新）：' + m2[1])
-    } else {
-      err(rp + ': 死链 ' + m2[1])
-    }
+    err(rp + ': 死链 ' + m2[1])
   }
 }
 

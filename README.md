@@ -3,7 +3,7 @@
 TallyStore 是一个只面向原生微信小程序的状态管理库：零运行时依赖、类型完备、行为可预测。
 
 [![npm](https://img.shields.io/npm/v/@unitseek/tallystore.svg)](https://www.npmjs.com/package/@unitseek/tallystore)
-[![CI](https://github.com/unitseek/tallystore/actions/workflows/ci.yml/badge.svg)](https://github.com/unitseek/tallystore/actions/workflows/ci.yml)
+[![CI](https://github.com/unitseek/TallyStore/actions/workflows/ci.yml/badge.svg)](https://github.com/unitseek/TallyStore/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/@unitseek/tallystore.svg)](./LICENSE)
 
 当前 **v0.1.0** · 微信「构建 npm」直接用 · 仅原生小程序 · MIT
@@ -192,8 +192,8 @@ pnpm run bench:compare # 与基线比较，超容差的 case 报告并失败
 
 ## Community
 
-- 问题与提案：[GitHub Issues](https://github.com/unitseek/tallystore/issues)
-- 安全漏洞：请走 [私密报告](https://github.com/unitseek/tallystore/security/advisories/new)，流程见 [SECURITY.md](./SECURITY.md)
+- 问题与提案：[GitHub Issues](https://github.com/unitseek/TallyStore/issues)
+- 安全漏洞：请走 [私密报告](https://github.com/unitseek/TallyStore/security/advisories/new)，流程见 [SECURITY.md](./SECURITY.md)
 - 社区准则：[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
 - 参与开发：[CONTRIBUTING.md](./CONTRIBUTING.md)
 

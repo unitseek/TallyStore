@@ -3,7 +3,7 @@
 - 版本：`0.1.0`（**当前版本**，唯一标记见 [`../current.json`](../current.json)）
 - 对应 Git tag：**`v0.1.0`**
 - 全文快照：旧版文档不复制进仓库，**以 Git tag 快照为唯一全文来源**。tag 创建后可通过
-  https://github.com/unitseek/tallystore/tree/v0.1.0/docs 访问该版本的完整文档。
+  https://github.com/unitseek/TallyStore/tree/v0.1.0/docs 访问该版本的完整文档。
   下列入口指向当前主干；如主干已先行演进，以 tag 快照为准。
 
 ## 文档入口

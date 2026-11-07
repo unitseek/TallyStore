@@ -7,11 +7,11 @@ body:
     attributes:
       value: |
         本库只面向原生微信小程序，零运行时依赖；新增能力需要先确认它确实要在宿主侧实现。
-        请先阅读 [docs/](https://github.com/unitseek/tallystore/tree/main/docs) 与
-        [skills/tallystore](https://github.com/unitseek/tallystore/tree/main/skills/tallystore)，
+        请先阅读 [docs/](https://github.com/unitseek/TallyStore/tree/main/docs) 与
+        [skills/tallystore](https://github.com/unitseek/TallyStore/tree/main/skills/tallystore)，
         避免与现有能力重复（与 Bug 模板保持一致）。
         功能请求按「建议」分级；分级定义、响应目标与 EOL/复盘要求见
-        [docs/ISSUE-TRIAGE.md](https://github.com/unitseek/tallystore/blob/main/docs/ISSUE-TRIAGE.md)。
+        [docs/ISSUE-TRIAGE.md](https://github.com/unitseek/TallyStore/blob/main/docs/ISSUE-TRIAGE.md)。
   - type: dropdown
     id: severity
     attributes:

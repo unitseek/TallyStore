@@ -6,11 +6,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。请先阅读 [docs/](https://github.com/unitseek/tallystore/tree/main/docs) 与
-        [skills/tallystore](https://github.com/unitseek/tallystore/tree/main/skills/tallystore)，
+        感谢反馈。请先阅读 [docs/](https://github.com/unitseek/TallyStore/tree/main/docs) 与
+        [skills/tallystore](https://github.com/unitseek/TallyStore/tree/main/skills/tallystore)，
         并搜索现有 Issue；本库仅支持原生微信小程序。
         问题分级（阻断 / 严重 / 一般 / 建议）与响应目标见
-        [docs/ISSUE-TRIAGE.md](https://github.com/unitseek/tallystore/blob/main/docs/ISSUE-TRIAGE.md)。
+        [docs/ISSUE-TRIAGE.md](https://github.com/unitseek/TallyStore/blob/main/docs/ISSUE-TRIAGE.md)。
   - type: dropdown
     id: severity
     attributes:

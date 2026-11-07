@@ -35,7 +35,7 @@ Release Notes 的必填声明见
 
 请**不要**在公开 Issue 中披露漏洞细节、利用方式或受影响的用户数据。使用 GitHub 的私密报告通道：
 
-<https://github.com/unitseek/tallystore/security/advisories/new>
+<https://github.com/unitseek/TallyStore/security/advisories/new>
 
 报告中建议包含：
 

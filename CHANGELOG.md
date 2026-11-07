@@ -1,7 +1,7 @@
 # Changelog
 
 TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
-仓库：https://github.com/unitseek/tallystore
+仓库：https://github.com/unitseek/TallyStore
 支持窗口与响应时效：见 [docs/ISSUE-TRIAGE.md](docs/ISSUE-TRIAGE.md)。
 
 ## [0.1.0] - 2026-10-28

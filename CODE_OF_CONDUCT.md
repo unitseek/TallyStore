@@ -39,8 +39,8 @@
 维护者有权删除、编辑或拒绝与本准则不符的评论、提交、代码、Issue 及其他贡献，并在适当时说明
 理由。执行措施按严重程度递进：更正提醒、警告、临时限制参与、永久禁止参与。
 
-**举报渠道**：请通过 [GitHub Issues](https://github.com/unitseek/tallystore/issues) 或
-[GitHub Security Advisories 私密报告](https://github.com/unitseek/tallystore/security/advisories/new)
+**举报渠道**：请通过 [GitHub Issues](https://github.com/unitseek/TallyStore/issues) 或
+[GitHub Security Advisories 私密报告](https://github.com/unitseek/TallyStore/security/advisories/new)
 联系维护者（仓库未公开邮件地址）。维护者会审阅并回应每一份举报，并在合理范围内尊重举报者的隐私
 与安全。
 

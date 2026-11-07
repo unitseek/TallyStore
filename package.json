@@ -70,12 +70,12 @@
   "packageManager": "pnpm@12.11.2",
   "repository": {
     "type": "git",
-    "url": "https://github.com/unitseek/tallystore.git"
+    "url": "https://github.com/unitseek/TallyStore.git"
   },
   "bugs": {
-    "url": "https://github.com/unitseek/tallystore/issues"
+    "url": "https://github.com/unitseek/TallyStore/issues"
   },
-  "homepage": "https://github.com/unitseek/tallystore#readme",
+  "homepage": "https://github.com/unitseek/TallyStore#readme",
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "24.8.1",

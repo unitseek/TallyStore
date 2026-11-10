@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TOOL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const WORKSPACE = path.basename(TOOL_ROOT) === 'governance' ? path.dirname(TOOL_ROOT) : TOOL_ROOT;
+const ROOT = WORKSPACE;
 const args = process.argv.slice(2);
 const getArg = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
 const configArg = getArg('--config');
-const CONFIG_PATH = configArg ? path.resolve(configArg) : path.join(ROOT, 'tools', 'module-docs.config.json');
+const CONFIG_PATH = configArg ? path.resolve(configArg) : path.join(TOOL_ROOT, 'tools', 'module-docs.config.json');
 const release = args.includes('--release');
 const strict = args.includes('--strict') || release;
 const all = args.includes('--all');
@@ -43,7 +45,7 @@ function requiredFiles(cfg) {
 
 function checkOne(name, cfg) {
   const { level, type, exempt, list } = requiredFiles(cfg);
-  const dir = path.isAbsolute(name) ? name : path.resolve(ROOT, name);
+  const dir = path.isAbsolute(name) ? name : path.resolve(WORKSPACE, name);
   const issues = [];
   for (const rel of list) {
     const p = path.join(dir, rel);
@@ -89,7 +91,7 @@ if (reportPath) {
   const lines = ['# 模块文档基线报告', '', '> 生成命令：node tools/check-module-docs.mjs --all --report docs/reports/module-docs-baseline.md', '', '| 模块 | 级别 | 结论 | 缺口 |', '| ---- | ---- | ---- | ---- |'];
   for (const r of results) lines.push('| ' + r.name + ' | ' + r.level + ' | ' + (r.issues.length ? '待补' : '通过') + ' | ' + (r.issues.length ? r.issues.join('；') : '—') + ' |');
   lines.push('', '合计：' + results.length + ' 个模块，' + totalMissing + ' 项缺口。');
-  const abs = path.resolve(ROOT, reportPath); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, lines.join('\n') + '\n', 'utf8');
+  const abs = path.resolve(TOOL_ROOT, reportPath); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, lines.join('\n') + '\n', 'utf8');
   console.log('report: ' + path.relative(ROOT, abs));
 }
 process.exit((strict || release) && totalMissing ? 1 : 0);

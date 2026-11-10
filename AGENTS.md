@@ -14,8 +14,8 @@ TallyStore 是只面向原生微信小程序的状态管理库：零运行时依
 
 ## 3. 代码与文档规范
 
-- TypeScript/TSDoc 注释使用简体中文（技术缩写、代码标识符保留英文）；公开 API 必须有 TSDoc；规范见 [code-documentation.md](../docs/standards/code-documentation.md)。
-- 文档分类、命名与写作规则见 [documentation.md](../docs/standards/documentation.md)；README 首句符合模板。
+- TypeScript/TSDoc 注释使用简体中文（技术缩写、代码标识符保留英文）；公开 API 必须有 TSDoc；规范见 [code-documentation.md](../governance/docs/standards/code-documentation.md)。
+- 文档分类、命名与写作规则见 [documentation.md](../governance/docs/standards/documentation.md)；README 首句符合模板。
 - 测试代码不强制 Javadoc/TSDoc，但复杂测试意图必须有注释。
 
 ## 4. 常用命令
@@ -28,7 +28,7 @@ TallyStore 是只面向原生微信小程序的状态管理库：零运行时依
 | 单元/行为测试 | `pnpm test` |
 | 覆盖率测试 | `pnpm run test:coverage` |
 | 格式检查 | `pnpm run format:check` |
-| 模块文档检查 | `node ../tools/check-module-docs.mjs --module .` |
+| 模块文档检查 | `node ../governance/tools/check-module-docs.mjs --module .` |
 | 构建产物 | `pnpm run build` |
 
 ## 5. 提交前检查

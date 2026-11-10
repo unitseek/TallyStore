@@ -23,7 +23,7 @@ const strict = argv.includes('--strict')
 const ri = argv.indexOf('--root')
 const ROOT = path.resolve(ri >= 0 ? argv[ri + 1] : process.cwd())
 const BT = String.fromCharCode(96)
-const IGN = new Set(['.git', 'node_modules', 'target', 'coverage', 'dist-weapp', 'site', '.agents', 'skills', '.release'])
+const IGN = new Set(['.git', 'node_modules', 'target', 'coverage', 'dist-weapp', 'site', '.agents', 'skills', '.release', 'wiki'])
 const REQ = 'docs/requirements/PRD.md'
 const E = []
 const W = []

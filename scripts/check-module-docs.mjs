@@ -64,6 +64,25 @@ function structureIssues(dir, level) {
   }
   return issues;
 }
+function ledgerIssues(dir, name) {
+  const ledger = path.join(TOOL_ROOT, 'docs', 'libraries', 'README.md');
+  if (!fs.existsSync(ledger)) return [];
+  const alt = name === 'Gantry' ? 'Gantry CLI' : name;
+  const lines = fs.readFileSync(ledger, 'utf8').split(/\r?\n/);
+  const row = lines.find((l) => /^\|\s*RFC-\d{3}/.test(l) && (l.split('|').map((c) => c.trim()).includes(name) || l.split('|').map((c) => c.trim()).includes(alt)));
+  if (!row) return [];
+  const cells = row.split('|').slice(1, -1).map((c) => c.trim());
+  const status = (cells[3] || '').replace(/（.*?）/g, '').trim();
+  const rfcRel = cells[2] || '';
+  if (!status || !rfcRel || rfcRel === '—') return [];
+  const rfcPath = path.join(dir, rfcRel);
+  if (!fs.existsSync(rfcPath)) return ['台账 RFC 文件不存在：' + rfcRel];
+  const rt = fs.readFileSync(rfcPath, 'utf8');
+  const hs = (/\*\*状态\*\*[：:]\s*(\w+)/.exec(rt) || [])[1] || '';
+  if (!hs) return ['RFC 缺少 **状态** 字段'];
+  if (hs !== status) return ['RFC 状态 ' + hs + ' 与台账状态 ' + status + ' 不一致'];
+  return [];
+}
 function checkOne(name, cfg) {
   const { level, type, exempt, list } = requiredFiles(cfg);
   const dir = path.isAbsolute(name) ? name : path.resolve(WORKSPACE, name);
@@ -81,6 +100,7 @@ function checkOne(name, cfg) {
     }
   }
   issues.push(...structureIssues(dir, level));
+  issues.push(...ledgerIssues(dir, path.basename(dir)));
   const read = (rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
   const readme = read('README.md');
   const first = readme.split(/\r?\n/).find((l) => l.trim());

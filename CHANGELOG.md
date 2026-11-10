@@ -4,6 +4,12 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 仓库：https://github.com/unitseek/TallyStore
 支持窗口与响应时效：见 [docs/ISSUE-TRIAGE.md](docs/ISSUE-TRIAGE.md)。
 
+## [Unreleased]
+
+### Added
+
+- 文档与治理基线。
+
 ## [0.1.0] - 2026-10-28
 
 首个正式版本：面向原生微信小程序的状态管理库，零运行时依赖，发布产物为 `dist-weapp/`

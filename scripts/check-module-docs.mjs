@@ -77,7 +77,7 @@ const rawModule = getArg('--module');
 const moduleKey = rawModule ? path.basename(path.resolve(rawModule)) : '';
 const names = all ? Object.keys(modules) : [rawModule].filter(Boolean);
 if (!names.length) { console.error('用法: node tools/check-module-docs.mjs --module <name> | --all [--strict] [--report file]'); process.exit(2); }
-const results = names.map((n) => checkOne(n, modules[moduleKey] || defaults));
+const results = names.map((n) => checkOne(n, (all ? modules[n] : modules[moduleKey]) || defaults));
 const totalMissing = results.reduce((a, r) => a + r.issues.length, 0);
 const status = totalMissing === 0 ? 'PASS' : ((strict || release) ? 'FAIL' : 'WARN');
 console.log('module-docs: ' + status + ' | modules ' + results.length + ' | findings ' + totalMissing);

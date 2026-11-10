@@ -43,3 +43,8 @@ TallyStore 是只面向原生微信小程序的状态管理库：零运行时依
 
 - 主开发分支为 `develop`；发布相关说明见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [docs/versions/](docs/versions/)。
 - 发布前运行 `prepublishOnly` 中的完整检查链（见 [package.json](package.json)）。
+
+## 需求流程
+
+- 需求先按 governance/docs/standards/requirements-process.md 完成 R0–R4，PRD Accepted 后进入 Spec/Plan；
+- TallyStore 为 MIT/TypeScript 项目，不强制 RFC/Spec 模板，但 PRD 与验收标准必须评审。

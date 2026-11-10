@@ -1,0 +1,28 @@
+name: Module Docs
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+    paths:
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'scripts/check-module-docs.mjs'
+      - 'scripts/module-docs.config.json'
+      - '.github/workflows/module-docs.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Module docs check (strict)
+        run: node scripts/check-module-docs.mjs --module . --strict --config scripts/module-docs.config.json

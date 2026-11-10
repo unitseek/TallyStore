@@ -1,0 +1,21 @@
+{
+  "defaults": {
+    "level": "L0",
+    "license": "Apache-2.0",
+    "type": "docs"
+  },
+  "modules": {
+    "TallyStore": {
+      "level": "L1",
+      "license": "MIT",
+      "type": "ts",
+      "exempt": [
+        "NOTICE",
+        "license-header.txt",
+        "docs/specs/_TEMPLATE.md",
+        "docs/superpowers/plans",
+        "docs/testing.md"
+      ]
+    }
+  }
+}

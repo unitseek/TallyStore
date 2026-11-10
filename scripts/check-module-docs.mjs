@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/** 模块文档基线检查（零依赖）。用法：node tools/check-module-docs.mjs --module Berth | --all [--strict] [--report file] */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const getArg = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+const configArg = getArg('--config');
+const CONFIG_PATH = configArg ? path.resolve(configArg) : path.join(ROOT, 'tools', 'module-docs.config.json');
+const release = args.includes('--release');
+const strict = args.includes('--strict') || release;
+const all = args.includes('--all');
+const reportPath = getArg('--report');
+const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+const modules = config.modules || {};
+const defaults = config.defaults || {};
+
+function requiredFiles(cfg) {
+  const level = cfg.level || defaults.level || 'L0';
+  const type = cfg.type || defaults.type || 'docs';
+  const exempt = new Set(cfg.exempt || []);
+  const list = ['README.md', 'AGENTS.md', 'docs/README.md'];
+  if (!exempt.has('docs/specs/_TEMPLATE.md')) list.push('docs/specs/_TEMPLATE.md');
+  if (!exempt.has('docs/superpowers/plans')) list.push('docs/superpowers/plans');
+  if (type !== 'contract') {
+    if (!exempt.has('docs/requirements/PRD.md')) list.push('docs/requirements/PRD.md');
+    if (type !== 'ts' && !exempt.has('docs/requirements/RFC.md')) list.push('docs/requirements/RFC.md');
+  }
+  if (level === 'L1' || level === 'L2' || level === 'L3') {
+    for (const f of ['LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'license-header.txt', 'NOTICE', 'docs/testing.md']) {
+      if (!exempt.has(f)) list.push(f);
+    }
+  }
+  if (level === 'L2' || level === 'L3') {
+    for (const f of ['docs/getting-started.md', 'docs/configuration.md', 'docs/architecture.md', 'docs/releasing.md', 'docs/faq.md', 'docs/migrations.md']) {
+      if (!exempt.has(f)) list.push(f);
+    }
+  }
+  return { level, type, exempt, list };
+}
+
+function checkOne(name, cfg) {
+  const { level, type, exempt, list } = requiredFiles(cfg);
+  const dir = path.isAbsolute(name) ? name : path.resolve(ROOT, name);
+  const issues = [];
+  for (const rel of list) {
+    const p = path.join(dir, rel);
+    if (!fs.existsSync(p)) { issues.push('缺失 ' + rel); continue; }
+    const st = fs.statSync(p);
+    if (st.isFile() && st.size === 0) issues.push('0 字节 ' + rel);
+  }
+  if (release) {
+    for (const rel of ['docs/releasing.md', 'docs/testing.md']) {
+      if (!exempt.has(rel) && !fs.existsSync(path.join(dir, rel))) issues.push('发布缺少 ' + rel);
+    }
+  }
+  const read = (rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
+  const readme = read('README.md');
+  const first = readme.split(/\r?\n/).find((l) => l.trim());
+  if (first && !/^# /.test(first)) issues.push('README 首行不是 H1');
+  if (!exempt.has('CHANGELOG.md')) { const ch = read('CHANGELOG.md'); if (ch && !/Unreleased/i.test(ch)) issues.push('CHANGELOG 缺 Unreleased'); if (release && ch && !/^##\s*\[?\d/m.test(ch)) issues.push('CHANGELOG 无已发布版本'); }
+  const lic = read('LICENSE');
+  const license = cfg.license || defaults.license || 'Apache-2.0';
+  if (lic) {
+    if (license === 'MIT' && !/MIT License/i.test(lic)) issues.push('LICENSE 不是 MIT');
+    if (license !== 'MIT' && !/Apache License/i.test(lic)) issues.push('LICENSE 不是 Apache');
+  }
+  const notice = read('NOTICE');
+  if (notice && (!/UnitSeek/.test(notice) || !/Apache License/i.test(notice))) issues.push('NOTICE 缺 UnitSeek/Apache 声明');
+  for (const rel of ['README.md', 'docs/README.md']) { const t = read(rel); if (/\bTODO\b|\bTBD\b/.test(t)) issues.push('含 TODO/TBD：' + rel); }
+  return { name: path.basename(dir), level, type, issues };
+}
+
+const rawModule = getArg('--module');
+const moduleKey = rawModule ? path.basename(path.resolve(rawModule)) : '';
+const names = all ? Object.keys(modules) : [rawModule].filter(Boolean);
+if (!names.length) { console.error('用法: node tools/check-module-docs.mjs --module <name> | --all [--strict] [--report file]'); process.exit(2); }
+const results = names.map((n) => checkOne(n, modules[moduleKey] || defaults));
+const totalMissing = results.reduce((a, r) => a + r.issues.length, 0);
+const status = totalMissing === 0 ? 'PASS' : ((strict || release) ? 'FAIL' : 'WARN');
+console.log('module-docs: ' + status + ' | modules ' + results.length + ' | findings ' + totalMissing);
+for (const r of results) {
+  if (!r.issues.length) continue;
+  console.log('WARN ' + r.name + ' [' + r.level + '] ' + r.issues.join('; '));
+}
+if (reportPath) {
+  const lines = ['# 模块文档基线报告', '', '> 生成命令：node tools/check-module-docs.mjs --all --report docs/reports/module-docs-baseline.md', '', '| 模块 | 级别 | 结论 | 缺口 |', '| ---- | ---- | ---- | ---- |'];
+  for (const r of results) lines.push('| ' + r.name + ' | ' + r.level + ' | ' + (r.issues.length ? '待补' : '通过') + ' | ' + (r.issues.length ? r.issues.join('；') : '—') + ' |');
+  lines.push('', '合计：' + results.length + ' 个模块，' + totalMissing + ' 项缺口。');
+  const abs = path.resolve(ROOT, reportPath); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, lines.join('\n') + '\n', 'utf8');
+  console.log('report: ' + path.relative(ROOT, abs));
+}
+process.exit((strict || release) && totalMissing ? 1 : 0);

@@ -10,7 +10,7 @@
  * - 相对链接可解析（跳过 http(s)/mailto/锚点）；
  * - 0 字节 md、未命名/新建文件；
  * - docs/README.md 是否登记 docs/ 下全部 md（索引自述豁免；缺失记 WARN，待负责人决定）；
- * - 需求文档 wiki/原生微信小程序自研状态管理库需求文档.md：
+ * - 需求文档 docs/requirements/PRD.md：
  *   必须有「文档状态」「文档版本」头部字段，以及「验收标准」节（至少 5 条 - [ ] AC-xx）。
  *
  * 退出码：存在 ERROR 时为 1；--strict 时存在 WARN 也为 1。
@@ -24,7 +24,7 @@ const ri = argv.indexOf('--root')
 const ROOT = path.resolve(ri >= 0 ? argv[ri + 1] : process.cwd())
 const BT = String.fromCharCode(96)
 const IGN = new Set(['.git', 'node_modules', 'target', 'coverage', 'dist-weapp', 'site', '.agents', 'skills', '.release'])
-const REQ = 'wiki/原生微信小程序自研状态管理库需求文档.md'
+const REQ = 'docs/requirements/PRD.md'
 const E = []
 const W = []
 const S = { files: 0, tables: 0, links: 0 }
@@ -142,8 +142,8 @@ function checkIndex() {
 function checkRequirement() {
   const p = path.join(ROOT, REQ)
   if (!fs.existsSync(p)) {
-    // /wiki/ 被 .gitignore 忽略（本地工作文档，不随仓库分发），CI 检出中不存在；存在时才校验。
-    warn(REQ + ': 不在版本库（.gitignore 忽略 /wiki/），跳过头部与验收标准校验（本地存在时生效）')
+    // docs/requirements/PRD.md 已版本化；缺失时跳过。
+    warn(REQ + ': 缺失，跳过头部与验收标准校验')
     return
   }
   const t = fs.readFileSync(p, 'utf8')

@@ -23,7 +23,7 @@ function requiredFiles(cfg) {
   const level = cfg.level || defaults.level || 'L0';
   const type = cfg.type || defaults.type || 'docs';
   const exempt = new Set(cfg.exempt || []);
-  const list = ['README.md', 'AGENTS.md', 'docs/README.md'];
+  const list = ['README.md', 'AGENTS.md', 'docs/README.md', 'LICENSE'];
   if (!exempt.has('docs/specs/_TEMPLATE.md')) list.push('docs/specs/_TEMPLATE.md');
   if (!exempt.has('docs/superpowers/plans')) list.push('docs/superpowers/plans');
   if (type !== 'contract') {
@@ -31,7 +31,7 @@ function requiredFiles(cfg) {
     if (type !== 'ts' && !exempt.has('docs/requirements/RFC.md')) list.push('docs/requirements/RFC.md');
   }
   if (level === 'L1' || level === 'L2' || level === 'L3') {
-    for (const f of ['LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'license-header.txt', 'NOTICE', 'docs/testing.md']) {
+    for (const f of ['CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'license-header.txt', 'NOTICE', 'docs/testing.md']) {
       if (!exempt.has(f)) list.push(f);
     }
   }
@@ -53,6 +53,7 @@ function checkOne(name, cfg) {
     const st = fs.statSync(p);
     if (st.isFile() && st.size === 0) issues.push('0 字节 ' + rel);
   }
+  if (fs.existsSync(path.join(dir, 'LICENSE.txt'))) issues.push('存在非规范 LICENSE.txt（应为 LICENSE）');
   if (release) {
     for (const rel of ['docs/releasing.md', 'docs/testing.md']) {
       if (!exempt.has(rel) && !fs.existsSync(path.join(dir, rel))) issues.push('发布缺少 ' + rel);

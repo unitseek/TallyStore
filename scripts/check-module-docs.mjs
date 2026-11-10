@@ -36,7 +36,7 @@ function requiredFiles(cfg) {
     }
   }
   if (level === 'L2' || level === 'L3') {
-    for (const f of ['docs/getting-started.md', 'docs/configuration.md', 'docs/architecture.md', 'docs/releasing.md', 'docs/faq.md', 'docs/migrations.md']) {
+    for (const f of ['docs/guides/getting-started.md', 'docs/reference/configuration.md', 'docs/architecture/architecture.md', 'docs/releasing.md', 'docs/guides/faq.md', 'docs/guides/migrations.md']) {
       if (!exempt.has(f)) list.push(f);
     }
   }

@@ -43,6 +43,27 @@ function requiredFiles(cfg) {
   return { level, type, exempt, list };
 }
 
+function structureIssues(dir, level) {
+  const issues = [];
+  if (level === 'L2' || level === 'L3') {
+    for (const d of ['guides', 'reference', 'architecture']) {
+      if (!fs.existsSync(path.join(dir, 'docs', d))) issues.push('缺失目录 docs/' + d);
+    }
+  }
+  if (fs.existsSync(path.join(dir, 'docs', 'index.md'))) issues.push('存在 docs/index.md（应合并到 docs/README.md）');
+  const docsDir = path.join(dir, 'docs');
+  if (fs.existsSync(docsDir)) {
+    (function walk(d) {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        if (e.name === '__pycache__' || e.name === '.pytest_cache' || e.name === '.DS_Store' || e.name.endsWith('.pyc')) {
+          issues.push('docs 含本地产物：' + path.relative(dir, path.join(d, e.name)).split(path.sep).join('/'));
+        }
+        if (e.isDirectory() && e.name !== '__pycache__') walk(path.join(d, e.name));
+      }
+    })(docsDir);
+  }
+  return issues;
+}
 function checkOne(name, cfg) {
   const { level, type, exempt, list } = requiredFiles(cfg);
   const dir = path.isAbsolute(name) ? name : path.resolve(WORKSPACE, name);
@@ -59,6 +80,7 @@ function checkOne(name, cfg) {
       if (!exempt.has(rel) && !fs.existsSync(path.join(dir, rel))) issues.push('发布缺少 ' + rel);
     }
   }
+  issues.push(...structureIssues(dir, level));
   const read = (rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
   const readme = read('README.md');
   const first = readme.split(/\r?\n/).find((l) => l.trim());

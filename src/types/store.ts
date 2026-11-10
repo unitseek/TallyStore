@@ -199,7 +199,7 @@ export interface Store<S extends State = State, A extends Actions = Actions, G e
   getStateProtectionConfig(): Readonly<StateProtectionOptions>
 }
 
-// ==================== global ====================
+// ==================== 全局 ====================
 
 declare global {
   /** 构建时定义的开发模式标志 */

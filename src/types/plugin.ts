@@ -1,6 +1,6 @@
 /** TallyStore - 插件与集成契约 */
 
-// ==================== plugin ====================
+// ==================== 插件 ====================
 
 import type { Actions, Getters, InferActionArgs, InferActionReturn, State, Store } from './store.js'
 
@@ -78,7 +78,7 @@ export interface Plugin<S extends State = State> {
   install: PluginHook<S>
 }
 
-// ==================== integration ====================
+// ==================== 集成 ====================
 
 /** 连接选项：映射只有 state / getters / actions 三类 */
 export interface ConnectOptions<S extends State = State, A extends Actions = Actions, G extends Getters<S> = Getters<S>> {

@@ -24,11 +24,11 @@ function requiredFiles(cfg) {
   const type = cfg.type || defaults.type || 'docs';
   const exempt = new Set(cfg.exempt || []);
   const list = ['README.md', 'AGENTS.md', 'docs/README.md', 'LICENSE'];
-  if (!exempt.has('docs/specs/_TEMPLATE.md')) list.push('docs/specs/_TEMPLATE.md');
-  if (!exempt.has('docs/superpowers/plans')) list.push('docs/superpowers/plans');
+  if (cfg.requireSpecs !== false && !exempt.has('docs/specs/_TEMPLATE.md')) list.push('docs/specs/_TEMPLATE.md');
+  if (cfg.requirePlans !== false && !exempt.has('docs/superpowers/plans')) list.push('docs/superpowers/plans');
   if (type !== 'contract') {
-    if (!exempt.has('docs/requirements/PRD.md')) list.push('docs/requirements/PRD.md');
-    if (type !== 'ts' && !exempt.has('docs/requirements/RFC.md')) list.push('docs/requirements/RFC.md');
+    if (cfg.requirePrd !== false && !exempt.has('docs/requirements/PRD.md')) list.push('docs/requirements/PRD.md');
+    if (cfg.requireRfc !== false && !exempt.has('docs/requirements/RFC.md')) list.push('docs/requirements/RFC.md');
   }
   if (level === 'L1' || level === 'L2' || level === 'L3') {
     for (const f of ['CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'license-header.txt', 'NOTICE', 'docs/testing.md']) {

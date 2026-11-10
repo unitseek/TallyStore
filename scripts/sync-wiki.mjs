@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * 从 docs/ 生成 wiki/ 镜像（GitHub Wiki 用），零依赖。
- * 用法：node tools/sync-wiki.mjs --module <module-dir> [--check]
+ * 从 docs/ 生成 wiki/ 镜像（仅公开文档），零依赖。
+ * 用法：node tools/sync-wiki.mjs --module <module-dir> [--check] [--list]
+ * 公开范围：README、requirements/PRD|RFC、guides/、reference/、architecture/ 与根级用户文档。
  * wiki/ 是生成物，禁止手改；源始终是 docs/。
  */
 import fs from 'node:fs';
@@ -11,9 +12,15 @@ const args = process.argv.slice(2);
 const mi = args.indexOf('--module');
 const MODULE = path.resolve(mi >= 0 ? args[mi + 1] : process.cwd());
 const CHECK = args.includes('--check');
+const LIST = args.includes('--list');
 const DOCS = path.join(MODULE, 'docs');
 const WIKI = path.join(MODULE, 'wiki');
-
+const ROOT_PUBLIC = new Set(['getting-started.md','quickstart.md','cookbook.md','faq.md','migrations.md','configuration.md','architecture.md','compatibility.md','cli.md','non-spring.md','kotlin.md','id-selection.md','troubleshooting.md','ai-usage.md','spi.md','operations.md']);
+function isPublic(rel) {
+  if (rel === 'requirements/PRD.md' || rel === 'requirements/RFC.md') return true;
+  if (rel.startsWith('guides/') || rel.startsWith('reference/') || rel.startsWith('architecture/')) return true;
+  return ROOT_PUBLIC.has(rel);
+}
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -23,7 +30,7 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const files = walk(DOCS).sort();
+const files = walk(DOCS).sort().filter((p) => isPublic(path.relative(DOCS, p).split(path.sep).join('/')));
 const used = new Set();
 const pageOf = new Map();
 function pageName(rel) {
@@ -46,12 +53,20 @@ function rewrite(content, file) {
 }
 const expected = new Map();
 for (const f of files) expected.set(pageOf.get(f) + '.md', rewrite(fs.readFileSync(f, 'utf8'), f));
-const home = ['# Wiki 镜像', '', '> 本页与以下页面由 docs/ 生成，请勿手改；源文件在仓库 docs/ 目录。', '', '## 页面', ''];
-for (const f of files) {
-  const rel = path.relative(DOCS, f).split(path.sep).join('/');
-  home.push('- [' + rel + '](' + pageOf.get(f) + ')');
+const groups = [['用户指南', (rel) => rel.startsWith('guides/') || ROOT_PUBLIC.has(rel)], ['参考', (rel) => rel.startsWith('reference/')], ['架构与决策', (rel) => rel.startsWith('architecture/')], ['需求与契约', (rel) => rel.startsWith('requirements/')]];
+const home = ['# Wiki 镜像', '', '> 本页与以下页面由 docs/ 生成，仅包含公开文档，请勿手改。', ''];
+for (const [title, match] of groups) {
+  const rows = files.map((f) => [path.relative(DOCS, f).split(path.sep).join('/'), f]).filter(([rel]) => match(rel));
+  if (!rows.length) continue;
+  home.push('## ' + title, '');
+  for (const [rel, f] of rows) home.push('- [' + rel + '](' + pageOf.get(f) + ')');
+  home.push('');
 }
 expected.set('Home.md', home.join('\n') + '\n');
+if (LIST) {
+  for (const name of expected.keys()) console.log(name);
+  process.exit(0);
+}
 let changed = 0, stale = 0;
 fs.mkdirSync(WIKI, { recursive: true });
 for (const [name, content] of expected) {
@@ -65,7 +80,7 @@ for (const e of fs.readdirSync(WIKI)) {
   if (!expected.has(e)) { if (CHECK) { console.log('STALE ' + e); stale++; } else fs.unlinkSync(path.join(WIKI, e)); }
 }
 if (CHECK) {
-  console.log('sync-wiki: ' + (changed + stale ? 'FAIL' : 'PASS') + ' | pages ' + expected.size + ' | diff ' + changed + ' | stale ' + stale);
+  console.log('sync-wiki: ' + (changed + stale ? 'FAIL' : 'PASS') + ' | public pages ' + expected.size + ' | diff ' + changed + ' | stale ' + stale);
   process.exit(changed + stale ? 1 : 0);
 }
-console.log('sync-wiki: generated ' + expected.size + ' pages into ' + path.relative(process.cwd(), WIKI));
+console.log('sync-wiki: generated ' + expected.size + ' public pages into ' + path.relative(process.cwd(), WIKI));

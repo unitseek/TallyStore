@@ -109,6 +109,64 @@ describe.each(['warn', 'silent'] as const)(' 生产期 %s 档写回代理值', (
   })
 })
 
+describe.each(['error', 'warn', 'silent'] as const)('生产期 %s 档原型/可扩展性/描述符直写', (handler) => {
+  it('setPrototypeOf 与 preventExtensions 各上报一次，按档位决定是否抛错', async () => {
+    const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = await makeProductionStore(handler)
+    const onError = jest.fn()
+    store.hooks.on('onError', onError)
+
+    const attempts: Array<[string, () => void]> = [
+      ['setPrototypeOf', () => Object.setPrototypeOf(store.state.nested, { polluted: true })],
+      ['preventExtensions', () => Object.preventExtensions(store.state.nested)],
+    ]
+    for (const [operation, attempt] of attempts) {
+      onError.mockClear()
+      if (handler === 'error') {
+        expect(attempt).toThrow(/Direct mutation of state "nested"/)
+      } else {
+        attempt()
+      }
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect((onError.mock.calls[0][0] as Error).message).toContain('Operation: ' + operation)
+      expect(onError.mock.calls[0][1]).toBe('stateProtection')
+    }
+    if (handler === 'silent') {
+      expect(consoleWarn).not.toHaveBeenCalled()
+    }
+    if (handler === 'warn') {
+      expect(consoleWarn).toHaveBeenCalledTimes(2)
+    }
+    consoleWarn.mockRestore()
+    store.destroy()
+  })
+
+  it('经描述符取出的子值写入同样上报，路径与 get 口径一致', async () => {
+    const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = await makeProductionStore(handler)
+    const onError = jest.fn()
+    store.hooks.on('onError', onError)
+    const descriptor = Object.getOwnPropertyDescriptor(store.state, 'nested')
+    const write = (): void => {
+      ;(descriptor?.value as { flag: boolean }).flag = true
+    }
+    if (handler === 'error') {
+      expect(write).toThrow(/Direct mutation of state "nested\.flag"/)
+    } else {
+      write()
+      expect(store.getState().nested.flag).toBe(true)
+    }
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect((onError.mock.calls[0][0] as Error).message).toMatch(/Direct mutation of state "nested\.flag"/)
+    expect(onError.mock.calls[0][1]).toBe('stateProtection')
+    if (handler === 'silent') {
+      expect(consoleWarn).not.toHaveBeenCalled()
+    }
+    consoleWarn.mockRestore()
+    store.destroy()
+  })
+})
+
 describe(' 开发期行为不受影响', () => {
   it('onError 处理器自身抛错时不影响宿主流程（降级护栏自身不制造崩溃）', async () => {
     const { createStore } = await flushModules()

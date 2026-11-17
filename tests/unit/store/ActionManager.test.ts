@@ -8,6 +8,7 @@ interface MakeOptions {
   getMutationCount?: () => number
   getLastNotifiedMutationCount?: () => number
   isInBatch?: () => boolean
+  isDestroyed?: () => boolean
 }
 
 function makeHooks() {
@@ -38,6 +39,7 @@ function makeManager(actions: Record<string, (...args: never[]) => unknown>, opt
     // onlyOnChange 现在强制要求两个读数；测试默认提供 lastNotified=0，需要自定义时显式传入
     getLastNotifiedMutationCount: options.getLastNotifiedMutationCount ?? (options.notifyOnlyOnChange ? () => 0 : undefined),
     isInBatch: options.isInBatch,
+    isDestroyed: options.isDestroyed ?? (() => false),
   }) as AnyManager
   manager.initialize(actions, contextBase as never)
   return { manager, hooks, setDispatching, notifyListeners, contextBase }
@@ -53,6 +55,7 @@ describe('ActionManager 构造与初始化', () => {
           setDispatching: jest.fn(),
           notifyListeners: jest.fn(),
           hooks: makeHooks() as never,
+          isDestroyed: () => false,
           notifyOnlyOnChange: true,
         }),
     ).toThrow(TypeError)
@@ -69,6 +72,7 @@ describe('ActionManager 构造与初始化', () => {
           hooks: makeHooks() as never,
           notifyOnlyOnChange: true,
           getMutationCount: () => 0,
+          isDestroyed: () => false,
         }),
     ).toThrow(TypeError)
   })
@@ -80,6 +84,7 @@ describe('ActionManager 构造与初始化', () => {
       setDispatching: jest.fn(),
       notifyListeners: jest.fn(),
       hooks: makeHooks() as never,
+      isDestroyed: () => false,
     })
     expect(manager.actions).toEqual({})
   })
@@ -133,6 +138,19 @@ describe('ActionManager 构造与初始化', () => {
 })
 
 describe('ActionManager 执行与错误', () => {
+  it('isDestroyed 为真时 execute 拒绝执行，错误文案与 Store.dispatch 一致', () => {
+    let destroyed = false
+    const run = jest.fn()
+    const { manager, hooks } = makeManager({ run }, { isDestroyed: () => destroyed })
+    manager.execute('run')
+    expect(run).toHaveBeenCalledTimes(1)
+    destroyed = true
+    expect(() => manager.execute('run')).toThrow('Cannot call dispatch on a destroyed Store')
+    // 未知 action 也先撞销毁守卫：判定顺序与 Store.dispatch 一致
+    expect(() => manager.execute('missing')).toThrow('Cannot call dispatch on a destroyed Store')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(hooks.emit.mock.calls.filter((call: unknown[]) => call[0] === 'beforeDispatch')).toHaveLength(1)
+  })
   it('未知 action 抛 ACTION_NOT_FOUND，context 带可用 action 列表', () => {
     const { manager } = makeManager({})
     try {
@@ -324,6 +342,7 @@ describe('ActionManager thenable 与嵌套错误', () => {
       setDispatching: jest.fn(),
       notifyListeners: jest.fn(),
       hooks: hooks as never,
+      isDestroyed: () => false,
     }) as AnyManager
     manager.initialize(
       {
@@ -630,6 +649,7 @@ describe('ActionManager · 嵌套错误上报与 thenable 收尾', () => {
       setDispatching: jest.fn(),
       notifyListeners,
       hooks: hooks as never,
+      isDestroyed: () => false,
     }) as AnyManager
     manager.initialize(actions, {
       name: 'nested',

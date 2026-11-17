@@ -3,6 +3,13 @@
 import type { State, StateListener, SubscriberLimitPolicy } from '../../types/store.js'
 import { deepCloneState, isProduction } from './utils.js'
 
+/**
+ * 同步通知的重入深度上限。监听器内无条件写入会让 notifyNow 无限自递归，
+ * 最终由 RangeError 的触发点（设备栈深度）决定状态停在哪个值——同一份代码在不同机型上结果不同。
+ * 取 8 层：既容纳「通知里补一次写入」的合法用法，又远早于任何宿主的栈上限。
+ */
+const MAX_NOTIFY_DEPTH = 8
+
 /** 订阅者被驱逐时交给宿主的信息 */
 export interface SubscriberEvictionInfo<S extends State = State> {
   listener: StateListener<S>
@@ -38,6 +45,7 @@ export interface StoreNotifierOptions<S extends State = State> {
  * - 本轮通知的监听器集合是进入 notify 时的快照；回调内退订不影响本轮。
  * - 单个监听器抛错不中断其余监听器，异常交宿主上报通道。
  * - 通知后清空脏键；通知期间重入写入的脏键留给下一轮。
+ * - 同步重入深度不超过 MAX_NOTIFY_DEPTH：超限截断本轮并上报，不让设备栈深度决定最终状态。
  */
 export class StoreNotifier<S extends State = State> {
   /** 缺省订阅者上限（maxSubscribers 非有限值时的回落值） */
@@ -67,6 +75,7 @@ export class StoreNotifier<S extends State = State> {
   /** 通知期间新产生的脏键：不能随本轮收尾清空，否则下一轮会被当成「未变化」跳过 */
   private _deferredDirtyKeys = new Set<keyof S>()
   private _notifying = false
+  private _notifyDepth = 0
   private _asyncPending = false
   private _destroyed = false
 
@@ -259,6 +268,19 @@ export class StoreNotifier<S extends State = State> {
   /** 立即通知全部监听器 */
   notifyNow(): void {
     if (this._destroyed) return
+    if (this._notifyDepth >= MAX_NOTIFY_DEPTH) {
+      // 截断递归而不是任其栈溢出：本轮脏键留在账上，由下一次合法通知带走
+      const error = new Error(
+        '[TallyStore][' +
+          this._storeName +
+          '] Notification reentry depth exceeded ' +
+          MAX_NOTIFY_DEPTH +
+          ' levels; this notify round was truncated. Check for unconditional writes inside state listeners.',
+      )
+      if (!isProduction()) console.error('[TallyStore] Notification reentry depth exceeded:', error)
+      this._reportListenerError(error)
+      return
+    }
     const needsClone = this._notifyClone || this.hasWritableListeners()
     const payload = this._buildPayload(needsClone)
     const reentrant = this._notifying
@@ -266,11 +288,13 @@ export class StoreNotifier<S extends State = State> {
       for (const key of this._deferredDirtyKeys) this._dirtyKeys.add(key)
       this._deferredDirtyKeys.clear()
     }
+    this._notifyDepth += 1
     this._notifying = true
     try {
       this._dispatch(payload, needsClone)
     } finally {
       this._notifying = reentrant
+      this._notifyDepth -= 1
     }
     this._lastNotifiedMutationCount = this._mutationCount
     if (!reentrant) {

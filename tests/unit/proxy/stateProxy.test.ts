@@ -1191,3 +1191,154 @@ describe('StateProxyManager · 代理回写与集合属性', () => {
     expect(fromGet).toBe(fromValues)
   })
 })
+
+describe('StateProxyManager · 原型 / 可扩展性 / 描述符陷阱', () => {
+  it('setPrototypeOf 被拦截：开发期抛错且裸状态原型不变', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { n: 1 }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => Object.setPrototypeOf(proxy, { polluted: true })).toThrow('Direct mutation of state "<root>"')
+    expect(Object.getPrototypeOf(state)).toBe(Object.prototype)
+    expect(state.polluted).toBeUndefined()
+  })
+
+  it('preventExtensions 被拦截：开发期抛错且裸状态仍可扩展', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { n: 1 }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => Object.preventExtensions(proxy)).toThrow('Direct mutation of state "<root>"')
+    expect(Object.isExtensible(state)).toBe(true)
+    state.added = 2
+    expect(state.added).toBe(2)
+  })
+
+  it('Object.freeze / Object.seal 经 preventExtensions 陷阱被拦截', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { n: 1 }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => Object.freeze(proxy)).toThrow('Direct mutation of state "<root>"')
+    expect(() => Object.seal(proxy)).toThrow('Direct mutation of state "<root>"')
+    expect(Object.isFrozen(state)).toBe(false)
+    expect(Object.isSealed(state)).toBe(false)
+  })
+
+  it('getOwnPropertyDescriptor 取出的子值仍是保护代理：经描述符写入同样被拦截', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { nested: { n: 1 } }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    const descriptor = Object.getOwnPropertyDescriptor(proxy, 'nested')
+    expect(descriptor?.value).toBe(proxy.nested)
+    expect(() => {
+      ;(descriptor?.value as AnyRecord).n = 9
+    }).toThrow('Direct mutation of state "nested.n"')
+    expect(state.nested.n).toBe(1)
+  })
+
+  it('嵌套对象上的 setPrototypeOf / preventExtensions 归因到子路径', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { nested: { n: 1 } }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => Object.setPrototypeOf(proxy.nested, {})).toThrow('Direct mutation of state "nested"')
+    expect(() => Object.preventExtensions(proxy.nested)).toThrow('Direct mutation of state "nested"')
+    expect(Object.getPrototypeOf(state.nested)).toBe(Object.prototype)
+    expect(Object.isExtensible(state.nested)).toBe(true)
+  })
+
+  it('内部访问下三个陷阱都放行，并如实反映底层结果', () => {
+    const { manager, setInternal } = makeHarness()
+    const state: AnyRecord = { nested: { n: 1 } }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    setInternal(true)
+    const proto = { inherited: 1 }
+    expect(Reflect.setPrototypeOf(proxy, proto)).toBe(true)
+    expect(Object.getPrototypeOf(state)).toBe(proto)
+    expect(Reflect.preventExtensions(proxy)).toBe(true)
+    expect(Object.isExtensible(state)).toBe(false)
+    expect(Object.getOwnPropertyDescriptor(proxy, 'nested')?.value).toBe(proxy.nested)
+  })
+
+  it('Proxy 不变量：目标不可扩展时换原型返回 false，而不是抛 TypeError', () => {
+    const { manager, setInternal } = makeHarness()
+    const state: AnyRecord = Object.preventExtensions({ n: 1 })
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    setInternal(true)
+    expect(Reflect.setPrototypeOf(proxy, { other: true })).toBe(false)
+    expect(Reflect.setPrototypeOf(proxy, Object.prototype)).toBe(true)
+    expect(Reflect.preventExtensions(proxy)).toBe(true)
+  })
+
+  it('描述符陷阱保留访问器与全部属性标志，锁定值原样返回', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = {}
+    Object.defineProperty(state, 'computed', { get: () => 7, enumerable: true, configurable: true })
+    Object.defineProperty(state, 'locked', { value: { n: 1 }, writable: false, configurable: false, enumerable: true })
+    Object.defineProperty(state, 'hidden', { value: { n: 2 }, writable: true, configurable: true, enumerable: false })
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(typeof Object.getOwnPropertyDescriptor(proxy, 'computed')?.get).toBe('function')
+    expect(Object.getOwnPropertyDescriptor(proxy, 'locked')?.value).toBe(state.locked)
+    const hidden = Object.getOwnPropertyDescriptor(proxy, 'hidden')
+    expect(hidden?.enumerable).toBe(false)
+    expect(hidden?.writable).toBe(true)
+    expect(hidden?.configurable).toBe(true)
+    expect(Object.keys(proxy)).toEqual(['computed', 'locked'])
+    expect(JSON.stringify(proxy)).toBe('{"computed":7,"locked":{"n":1}}')
+  })
+
+  it('浅保护：描述符里的嵌套纯对象仍是原始引用（只保护顶层契约）', () => {
+    const { manager } = makeHarness({ deep: false })
+    const state: AnyRecord = { nested: { n: 1 } }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(Object.getOwnPropertyDescriptor(proxy, 'nested')?.value).toBe(state.nested)
+  })
+
+  it('浅保护：顶层 setPrototypeOf / preventExtensions 仍被拦截', () => {
+    const { manager } = makeHarness({ deep: false })
+    const state: AnyRecord = { nested: { n: 1 } }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => Object.setPrototypeOf(proxy, {})).toThrow('Direct mutation of state "<root>"')
+    expect(() => Object.preventExtensions(proxy)).toThrow('Direct mutation of state "<root>"')
+    expect(Object.isExtensible(state)).toBe(true)
+  })
+
+  it('浅保护：描述符里的 Map/Set 与 get 同口径返回集合代理', () => {
+    const { manager } = makeHarness({ deep: false })
+    const state: AnyRecord = { bag: new Map([['k', 1]]) }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    const descriptor = Object.getOwnPropertyDescriptor(proxy, 'bag')
+    expect(descriptor?.value).toBe(proxy.bag)
+    expect(() => (descriptor?.value as Map<string, number>).set('k', 2)).toThrow(/Direct mutation/)
+  })
+
+  it('数组代理：索引描述符取出保护元素，原型/可扩展性写入按数组自身路径归因', () => {
+    const { manager } = makeHarness()
+    const state: AnyRecord = { list: [{ n: 1 }] }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    const list = proxy.list as AnyRecord
+    const element = Object.getOwnPropertyDescriptor(list, '0')?.value
+    expect(element).toBe(list[0])
+    expect(() => {
+      ;(element as AnyRecord).n = 9
+    }).toThrow('Direct mutation of state "list[0].n"')
+    expect(() => Object.setPrototypeOf(list, {})).toThrow('Direct mutation of state "list"')
+    expect(() => Object.preventExtensions(list)).toThrow('Direct mutation of state "list"')
+    expect(Object.isExtensible(state.list)).toBe(true)
+    expect(Object.getOwnPropertyDescriptor(list, 'length')?.value).toBe(1)
+  })
+
+  it('集合代理：自有对象属性的描述符同样受保护，原型/可扩展性写入被拦截', () => {
+    const { manager } = makeHarness()
+    const raw = new Map() as unknown as AnyRecord
+    raw.meta = { n: 1 }
+    const state: AnyRecord = { map: raw }
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    const map = proxy.map as AnyRecord
+    const meta = Object.getOwnPropertyDescriptor(map, 'meta')?.value
+    expect(meta).toBe(map.meta)
+    expect(() => {
+      ;(meta as AnyRecord).n = 9
+    }).toThrow('Direct mutation of state "map.meta.n"')
+    expect(() => Object.setPrototypeOf(map, {})).toThrow('Direct mutation of state "map"')
+    expect(() => Object.preventExtensions(map)).toThrow('Direct mutation of state "map"')
+    expect(Object.isExtensible(raw)).toBe(true)
+  })
+})

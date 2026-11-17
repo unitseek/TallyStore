@@ -992,6 +992,92 @@ describe('withComponentStore：框架提升的注入闭包不得被当成用户�
     store.destroy()
   })
 
+  it('attached 中 connectHost 抛错：原生实例顶层的提升闭包就地清理，detached 后无幽灵 action', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createCounterStore()
+    const component = decorateComponent(store, { mapState: ['count'], mapActions: ['inc'] }, { methods: {} })
+    const { host } = createHost()
+    // 模拟原生框架：config.methods（含装饰期注入的 dispatch 闭包）被提升为实例顶层方法
+    ;(host as Record<string, unknown>).inc = (component.methods as Record<string, unknown>).inc
+    host.setData = () => {
+      throw new Error('setData boom')
+    }
+
+    expect(() => component.lifetimes.attached.call(host as ComponentHost)).toThrow('setData boom')
+    // 修复前：applyComponentActions 未执行 → 无绑定记录 → detached 的 restore 早退，inc 残留
+    expect((host as Record<string, unknown>).inc).toBeUndefined()
+
+    component.lifetimes.detached.call(host as ComponentHost)
+    expect((host as Record<string, unknown>).inc).toBeUndefined()
+    expect(store.getState().count).toBe(0)
+    store.destroy()
+  })
+
+  it('attached 中 connectHost 抛错：实例 methods 预填充的注入闭包被清理并恢复配置级用户方法', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createCounterStore()
+    const userInc = jest.fn(() => 'user')
+    const component = decorateComponent(store, { mapState: ['count'], mapActions: ['inc'] }, { methods: { inc: userInc } })
+    const injected = (component.methods as Record<string, unknown>).inc
+    const { host } = createHost({ methods: { ...(component.methods as Record<string, unknown>) } })
+    host.setData = () => {
+      throw new Error('setData boom')
+    }
+
+    expect(() => component.lifetimes.attached.call(host as ComponentHost)).toThrow('setData boom')
+    expect((host.methods as Record<string, unknown>).inc).toBe(userInc)
+    expect((host.methods as Record<string, unknown>).inc).not.toBe(injected)
+
+    component.lifetimes.detached.call(host as ComponentHost)
+    expect((host.methods as Record<string, unknown>).inc).toBe(userInc)
+    expect(store.getState().count).toBe(0)
+    store.destroy()
+  })
+
+  it('重入 attached 失败：上一轮注入按原值回放，不残留幽灵 action', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createCounterStore()
+    const component = decorateComponent(store, { mapState: ['count'], mapActions: ['inc'] }, { methods: {} })
+    const { host } = createHost()
+    ;(host as Record<string, unknown>).inc = (component.methods as Record<string, unknown>).inc
+
+    component.lifetimes.attached.call(host as ComponentHost)
+    ;((host as Record<string, unknown>).inc as (step: number) => void)(2)
+    expect(store.getState().count).toBe(2)
+
+    // 第二轮 attached 的 connectHost 失败：旧绑定已被 connectHost 清掉，注入闭包仍须回放
+    host.setData = () => {
+      throw new Error('setData boom')
+    }
+    expect(() => component.lifetimes.attached.call(host as ComponentHost)).toThrow('setData boom')
+    expect((host as Record<string, unknown>).inc).toBeUndefined()
+
+    component.lifetimes.detached.call(host as ComponentHost)
+    expect((host as Record<string, unknown>).inc).toBeUndefined()
+    expect(store.getState().count).toBe(2)
+    store.destroy()
+  })
+
+  it('attached 失败后的清理自身抛错：经 onError 隔离上报，原始 connectHost 异常仍原样重抛', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createCounterStore()
+    const errors: Array<{ error: unknown; source?: string }> = []
+    store.hooks.on('onError', (error, source) => errors.push({ error, source }))
+    const component = decorateComponent(store, { mapState: ['count'], mapActions: ['inc'] }, { methods: {} })
+    const { host } = createHost({ methods: { ...(component.methods as Record<string, unknown>) } })
+    host.setData = () => {
+      throw new Error('setData boom')
+    }
+    // 冻结实例：清理写回 host.methods 时抛 TypeError，不得覆盖原始失败原因
+    Object.freeze(host)
+
+    expect(() => component.lifetimes.attached.call(host as ComponentHost)).toThrow('setData boom')
+    const cleanupFailures = errors.filter((entry) => entry.source === 'unbind')
+    expect(cleanupFailures).toHaveLength(1)
+    expect(cleanupFailures[0].error).toBeInstanceOf(TypeError)
+    store.destroy()
+  })
+
   it('生产期 claim 剔除的 action：框架提升的注入闭包在 attached 即被清理（原生实例顶层）', async () => {
     const previous = process.env.NODE_ENV
     process.env.NODE_ENV = 'production'

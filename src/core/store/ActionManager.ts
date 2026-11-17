@@ -19,6 +19,8 @@ export interface ActionManagerOptions {
   getLastNotifiedMutationCount?: () => number
   /** 是否处于批量更新中（批收尾统一通知） */
   isInBatch?: () => boolean
+  /** Store 是否已销毁：直接调用 store.actions.x() 必须与 dispatch 同样拒绝 */
+  isDestroyed: () => boolean
 }
 
 /** Action 执行器 */
@@ -42,6 +44,7 @@ export class ActionManager<S extends State = State, A extends Actions = Actions>
   private readonly _getMutationCount?: () => number
   private readonly _getLastNotifiedMutationCount?: () => number
   private readonly _isInBatch?: () => boolean
+  private readonly _isDestroyed: () => boolean
   /** 由 execute 层产生的本库错误（ACTION_NOT_FOUND / 包装后的 ACTION_EXECUTION_ERROR）：嵌套层原样上抛 */
   private readonly _dispatchErrors = new WeakSet<object>()
   /** 已上报过的错误：嵌套 dispatch 只上报一次，避免逐层重复 */
@@ -65,6 +68,7 @@ export class ActionManager<S extends State = State, A extends Actions = Actions>
     this._getMutationCount = options.getMutationCount
     this._getLastNotifiedMutationCount = options.getLastNotifiedMutationCount
     this._isInBatch = options.isInBatch
+    this._isDestroyed = options.isDestroyed
   }
 
   /** 当前 dispatch 嵌套深度（Store 批收尾守卫使用） */
@@ -120,6 +124,11 @@ export class ActionManager<S extends State = State, A extends Actions = Actions>
   execute<K extends keyof A>(actionName: K, ...args: InferActionArgs<A, K>): InferActionReturn<A, K>
   execute(actionName: string, ...args: unknown[]): unknown
   execute(actionName: string | keyof A, ...args: unknown[]): unknown {
+    // 守卫必须在 ACTION_NOT_FOUND 之前：Store.dispatch 也是先判销毁，两种调用形态的判定顺序一致。
+    // 缺这道守卫时销毁后的直接调用会静默改状态——钩子已清空、通知不再发出，写入却落地
+    if (this._isDestroyed()) {
+      throw new Error('[TallyStore] Cannot call dispatch on a destroyed Store')
+    }
     const name = actionName as string
     // own property 判定：in 会命中原型链，dispatch('toString') 会调用到继承方法
     if (!Object.prototype.hasOwnProperty.call(this._boundActions, name)) {

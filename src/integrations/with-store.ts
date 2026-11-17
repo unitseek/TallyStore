@@ -474,22 +474,29 @@ export function withComponentStore<S extends State, A extends Actions, G extends
     enhancedConfig.lifetimes = {
       ...originalLifetimes,
       attached: function (this: ComponentInstance) {
-        // 解绑列表挂实例；重入 attached 时由 connectHost 先清理旧订阅。
-        // connectHost 返回本次实际生效的映射（声明校验 + 宿主本地键占用校验后的结果），
-        // methods 只按它合并：生产期被剔除的非法/冲突 action 不产生幽灵方法。
-        // 保留名二次过滤静默执行（装饰期已上报过，避免双报）
-        const { actionsMapping } = connectHost(store, options, this, {
-          label: 'withComponentStore',
-          write: (host, updates) => host.setData(updates),
-          readRenderer,
-        })
-        applyComponentActions(
-          store,
-          this as unknown as Record<string, unknown>,
-          filterReservedActions(store, actionsMapping, false),
-          shadowedMethods,
-          declaredBoundMethods,
-        )
+        const instance = this as unknown as Record<string, unknown>
+        let actionsMapping: Record<string, string>
+        try {
+          // 解绑列表挂实例；重入 attached 时由 connectHost 先清理旧订阅。
+          // connectHost 返回本次实际生效的映射（声明校验 + 宿主本地键占用校验后的结果），
+          // methods 只按它合并：生产期被剔除的非法/冲突 action 不产生幽灵方法。
+          // 保留名二次过滤静默执行（装饰期已上报过，避免双报）
+          actionsMapping = connectHost(store, options, this, {
+            label: 'withComponentStore',
+            write: (host, updates) => host.setData(updates),
+            readRenderer,
+          }).actionsMapping
+        } catch (error) {
+          // connectHost 只回滚订阅与本地键占用；装饰期注入、已被框架提升到实例的 dispatch 闭包
+          // 不在它的清理范围内。此处不清，detached 的 restore 会因无绑定记录早退，
+          // 幽灵 action 活过 detached 并继续 dispatch 到 store。
+          // 有效映射按空处理：全部声明键都视为被剔除，有配置级用户原方法则回放，否则删除。
+          // 清理自身抛错经 runLifecycleCleanup 隔离上报，不覆盖 connectHost 的原始异常。
+          runLifecycleCleanup(store, 'withComponentStore', () => restoreComponentActions(store, instance))
+          runLifecycleCleanup(store, 'withComponentStore', () => removeRejectedInjectedMethods(instance, {}, declaredBoundMethods, shadowedMethods))
+          throw error
+        }
+        applyComponentActions(store, instance, filterReservedActions(store, actionsMapping, false), shadowedMethods, declaredBoundMethods)
 
         originalAttached?.call(this)
       },

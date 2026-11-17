@@ -40,11 +40,54 @@ describe('Store 销毁守卫', () => {
     expect(() => store.batch(() => 1)).toThrow('Cannot call batch on a destroyed Store')
   })
 
+  it('destroy 后直接调用 store.actions 与 dispatch 行为一致：拒绝执行且不落地写入', () => {
+    const store = createStore({
+      state: { count: 0 },
+      actions: {
+        bump() {
+          ;(this.state as { count: number }).count += 1
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener)
+    store.actions.bump()
+    expect(store.getState().count).toBe(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+    store.destroy()
+    expect(() => store.actions.bump()).toThrow('Cannot call dispatch on a destroyed Store')
+    expect(() => store.dispatch('bump')).toThrow('Cannot call dispatch on a destroyed Store')
+    // 销毁后写入不得落地：execute 无守卫时钩子已清空、通知不再发出，状态却被静默改掉
+    expect(store.getState().count).toBe(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('destroy 幂等，重复调用不抛错', () => {
     const store = createStore({ state: { count: 0 } })
     store.destroy()
     expect(() => store.destroy()).not.toThrow()
     expect(store.destroyed).toBe(true)
+  })
+})
+
+describe('Store 通知重入护栏', () => {
+  it('监听器内无条件 setState：停在确定值并经 onError 上报，而不是递归到栈溢出', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({ state: { count: 0 } })
+    const onError = jest.fn()
+    store.hooks.on('onError', onError)
+    let calls = 0
+    store.subscribe(() => {
+      calls += 1
+      store.setState('count', store.getState().count + 1)
+    })
+    expect(() => store.setState('count', 1)).not.toThrow()
+    expect(calls).toBe(8)
+    expect(store.getState().count).toBe(9)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect((onError.mock.calls[0][0] as Error).message).toMatch(/Notification reentry depth exceeded 8 levels/)
+    consoleError.mockRestore()
+    store.destroy()
   })
 })
 
@@ -357,6 +400,43 @@ describe('Store onlyOnChange 与 action 脏跟踪', () => {
     store.dispatch('writeNested')
     expect(nestedDirty).toBe(true)
     expect(store.getState().nested.value).toBe(2)
+    store.destroy()
+  })
+
+  it('action 经描述符/原型/可扩展性写入同样标脏并通知（此前完全逃逸脏跟踪）', () => {
+    const store = createStore({
+      state: { nested: { value: 0 }, other: 0 },
+      notify: { onlyOnChange: true },
+      actions: {
+        writeViaDescriptor() {
+          const descriptor = Object.getOwnPropertyDescriptor(this.state, 'nested')
+          ;(descriptor?.value as { value: number }).value = 2
+        },
+        writeViaPrototype() {
+          Object.setPrototypeOf((this.state as { nested: object }).nested, { inherited: true })
+        },
+        writeViaExtensibility() {
+          Object.preventExtensions((this.state as { nested: object }).nested)
+        },
+      },
+    })
+    const listener = jest.fn()
+    let nestedDirty: boolean | null = null
+    store.subscribe(() => {
+      nestedDirty = store.isStateKeyDirty('nested')
+      listener()
+    })
+    store.dispatch('writeViaDescriptor')
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(nestedDirty).toBe(true)
+    expect(store.getState().nested.value).toBe(2)
+    store.dispatch('writeViaPrototype')
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(nestedDirty).toBe(true)
+    store.dispatch('writeViaExtensibility')
+    expect(listener).toHaveBeenCalledTimes(3)
+    expect(nestedDirty).toBe(true)
+    expect(Object.isExtensible(store.getState().nested)).toBe(false)
     store.destroy()
   })
 

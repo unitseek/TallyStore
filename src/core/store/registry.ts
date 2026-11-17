@@ -55,13 +55,21 @@ function writeRegistryEntries(registry: GlobalRegistry, name: string, entries: R
   registry.set(name, entries.length === 1 ? entries[0] : entries)
 }
 
+/**
+ * 本库帧的路径特征：开发期源码树、构建产物目录、消费者侧包路径（两种分隔符各一份）。
+ * 微信「构建 npm」按 package.json.miniprogram=dist-weapp 整目录拷贝，产物帧落在
+ * `@unitseek/tallystore/core/…`；只排除 `/src/core/` 会让生产栈取到库自身帧，重名诊断失去定位价值。
+ * 不用宽泛的 `/src/`：业务工程自身常有 src 目录，会误伤真实调用帧。
+ */
+const LIBRARY_FRAME_MARKERS = ['/src/core/', '\\src\\core\\', '/dist-weapp/', '\\dist-weapp\\', '/@unitseek/tallystore/', '\\@unitseek\\tallystore\\']
+
 /** 粗提创建现场：构造栈的第一段非本库帧。完整栈在长链路下太吵，取前 3 行足够定位文件。 */
 function captureOrigin(): string {
   const stack = new Error('origin').stack ?? ''
   const lines = stack
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.startsWith('at ') && !line.includes('/src/core/') && !line.includes('\\src\\core\\'))
+    .filter((line) => line.startsWith('at ') && !LIBRARY_FRAME_MARKERS.some((marker) => line.includes(marker)))
     .slice(0, 3)
   return lines.length > 0 ? lines.join(' <- ') : '(unknown origin)'
 }

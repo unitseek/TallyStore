@@ -369,6 +369,29 @@ describe('StoreNotifier 重入与脏键轮转', () => {
     expect(notifier.isDirty('b')).toBe(false)
   })
 
+  it('监听器内无条件重入：到达深度上限停止递归并上报一次，结果不再由栈深度决定', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const errors: unknown[] = []
+    const { notifier } = makeNotifier({ onListenerError: (error) => errors.push(error) })
+    let calls = 0
+    notifier.subscribe(() => {
+      calls += 1
+      notifier.bumpMutation()
+      notifier.markDirty(['value'])
+      notifier.notifyNow()
+    })
+    notifier.bumpMutation()
+    notifier.markDirty(['value'])
+    expect(() => notifier.notifyNow()).not.toThrow()
+    expect(calls).toBe(8)
+    expect(errors).toHaveLength(1)
+    expect((errors[0] as Error).message).toMatch(/Notification reentry depth exceeded 8 levels/)
+    expect(errors[0]).not.toBeInstanceOf(RangeError)
+    // 被截断的那一轮写入仍留在脏键账上，下一次合法通知会带走它
+    expect(notifier.isDirty('value')).toBe(true)
+    consoleError.mockRestore()
+  })
+
   it('batch 基线：onlyOnChange 下无变更不通知', () => {
     const { notifier } = makeNotifier({ notifyOnlyOnChange: true })
     notifier.noteBatchBaseline()
@@ -530,6 +553,46 @@ describe('StoreNotifier 生产模式分支', () => {
         throw new Error('prod listener')
       })
       expect(() => reporterThrows.notifyNow()).not.toThrow()
+      expect(error).not.toHaveBeenCalled()
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      process.env.NODE_ENV = env
+      jest.resetModules()
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
+
+  it('生产模式：通知重入超限同样截断并只走上报通道，不打印', async () => {
+    const env = process.env.NODE_ENV
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    process.env.NODE_ENV = 'production'
+    jest.resetModules()
+    try {
+      const mod = await import('../../../src/core/store/StoreNotifier.js')
+      const errors: unknown[] = []
+      const notifier = new mod.StoreNotifier<Record<string, unknown>>({
+        storeName: 'prod-reentry',
+        buildPayload: () => ({ value: 0 }),
+        notifyClone: false,
+        notifyAsync: false,
+        notifyOnlyOnChange: false,
+        onListenerError: (listenerError) => errors.push(listenerError),
+      })
+      let calls = 0
+      notifier.subscribe(() => {
+        calls += 1
+        notifier.bumpMutation()
+        notifier.markDirty(['value'])
+        notifier.notifyNow()
+      })
+      notifier.bumpMutation()
+      notifier.markDirty(['value'])
+      expect(() => notifier.notifyNow()).not.toThrow()
+      expect(calls).toBe(8)
+      expect(errors).toHaveLength(1)
+      expect((errors[0] as Error).message).toMatch(/Notification reentry depth exceeded 8 levels/)
       expect(error).not.toHaveBeenCalled()
       expect(warn).not.toHaveBeenCalled()
     } finally {

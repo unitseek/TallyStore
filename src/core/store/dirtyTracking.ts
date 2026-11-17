@@ -201,6 +201,25 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         if (success) report(obj, key)
         return success
       },
+      setPrototypeOf(obj, proto) {
+        const success = Reflect.setPrototypeOf(obj, proto)
+        // 原型变更改的是对象本身而非某个键：按持有者归属上报，根对象走全量
+        if (success) report(obj)
+        return success
+      },
+      preventExtensions(obj) {
+        const success = Reflect.preventExtensions(obj)
+        if (success) report(obj)
+        return success
+      },
+      getOwnPropertyDescriptor(obj, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
+        // 访问器描述符没有 value；不可配置且不可写的锁定值必须原样返回（Proxy 不变量）。
+        // 其余标志位逐字保留：Object.keys / JSON.stringify / 展开都靠 enumerable 判定
+        if (!descriptor || !('value' in descriptor) || lockedOwnValue(obj, key).locked) return descriptor
+        const wrapped = wrap(descriptor.value, childOwner(obj, key))
+        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
+      },
     })
   }
 
@@ -350,6 +369,23 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         const success = Reflect.defineProperty(obj, key, normalized)
         if (success) report(obj, key)
         return success
+      },
+      setPrototypeOf(obj, proto) {
+        const success = Reflect.setPrototypeOf(obj, proto)
+        if (success) report(obj)
+        return success
+      },
+      preventExtensions(obj) {
+        const success = Reflect.preventExtensions(obj)
+        if (success) report(obj)
+        return success
+      },
+      getOwnPropertyDescriptor(obj, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
+        if (!descriptor || !('value' in descriptor) || lockedOwnValue(obj, key).locked) return descriptor
+        // 描述符只涉及自有属性，与 get 的自有属性分支同口径
+        const wrapped = wrap(descriptor.value, collectionOwner(obj))
+        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
       },
     })
     return proxy

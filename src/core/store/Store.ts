@@ -243,6 +243,7 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       getMutationCount: () => this._notifier.mutationCount,
       getLastNotifiedMutationCount: () => this._notifier.lastNotifiedMutationCount,
       isInBatch: () => this._batchManager.isInBatch,
+      isDestroyed: () => this._destroyed,
     })
 
     // getter 拿到的是只读保护代理：getter 内部意外写入必须被拦截而不是静默生效

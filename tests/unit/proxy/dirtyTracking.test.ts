@@ -926,3 +926,125 @@ describe('dirtyTracking · 类方法返回值分类包装', () => {
     expect(worker.primitive()).toBe(7)
   })
 })
+
+describe('dirtyTracking · 原型 / 可扩展性 / 描述符写入归因', () => {
+  it('setPrototypeOf 落地后上报所属顶层键', () => {
+    const { state, proxy, mutations } = makeHarness({ user: { n: 1 }, other: 0 })
+    const proto = { inherited: true }
+    expect(Reflect.setPrototypeOf(proxy.user, proto)).toBe(true)
+    expect(Object.getPrototypeOf(state.user)).toBe(proto)
+    expect(mutations).toEqual([['user']])
+  })
+
+  it('preventExtensions 落地后上报所属顶层键', () => {
+    const { state, proxy, mutations } = makeHarness({ user: { n: 1 }, other: 0 })
+    expect(Reflect.preventExtensions(proxy.user)).toBe(true)
+    expect(Object.isExtensible(state.user)).toBe(false)
+    expect(mutations).toEqual([['user']])
+  })
+
+  it('根对象上的原型/可扩展性变更上报全部顶层键', () => {
+    const { proxy, mutations } = makeHarness({ a: 1, b: 2 })
+    // 顺序不可颠倒：先 preventExtensions 会让后续换原型按不变量返回 false
+    expect(Reflect.setPrototypeOf(proxy, { x: 1 })).toBe(true)
+    expect([...lastKeys(mutations)].sort()).toEqual(['a', 'b'])
+    expect(Reflect.preventExtensions(proxy)).toBe(true)
+    expect([...lastKeys(mutations)].sort()).toEqual(['a', 'b'])
+    expect(mutations).toHaveLength(2)
+  })
+
+  it('经描述符取出的子值写入被归因（此前完全逃逸脏跟踪）', () => {
+    const { state, proxy, mutations } = makeHarness({ user: { name: 'a' }, other: 0 })
+    const descriptor = Object.getOwnPropertyDescriptor(proxy, 'user')
+    expect(descriptor?.value).toBe(proxy.user)
+    expect(mutations).toEqual([])
+    ;(descriptor?.value as AnyRecord).name = 'b'
+    expect(state.user.name).toBe('b')
+    expect(mutations).toEqual([['user']])
+  })
+
+  it('描述符保留访问器与属性标志，锁定值原样返回且不产生上报', () => {
+    const state: AnyRecord = {}
+    Object.defineProperty(state, 'computed', { get: () => 7, enumerable: true, configurable: true })
+    Object.defineProperty(state, 'locked', { value: { n: 1 }, writable: false, configurable: false, enumerable: true })
+    Object.defineProperty(state, 'hidden', { value: { n: 2 }, writable: true, configurable: true, enumerable: false })
+    const { proxy, mutations } = makeHarness(state)
+    expect(typeof Object.getOwnPropertyDescriptor(proxy, 'computed')?.get).toBe('function')
+    expect(Object.getOwnPropertyDescriptor(proxy, 'locked')?.value).toBe(state.locked)
+    const hidden = Object.getOwnPropertyDescriptor(proxy, 'hidden')
+    expect(hidden?.enumerable).toBe(false)
+    expect(hidden?.writable).toBe(true)
+    expect(hidden?.configurable).toBe(true)
+    expect(Object.keys(proxy)).toEqual(['computed', 'locked'])
+    expect(mutations).toEqual([])
+  })
+
+  it('Proxy 不变量：不可扩展目标上换原型返回 false 且不上报', () => {
+    const state: AnyRecord = Object.preventExtensions({ user: { n: 1 } })
+    const { proxy, mutations } = makeHarness(state)
+    expect(Reflect.setPrototypeOf(proxy, { other: true })).toBe(false)
+    expect(Reflect.setPrototypeOf(proxy, Object.prototype)).toBe(true)
+    expect(mutations).toEqual([['user']])
+  })
+
+  it('数组代理：索引描述符取出的元素写入归因到所属顶层键', () => {
+    const { state, proxy, mutations } = makeHarness({ list: [{ n: 1 }], other: 0 })
+    const descriptor = Object.getOwnPropertyDescriptor(proxy.list, '0')
+    expect(descriptor?.value).toBe((proxy.list as AnyRecord)[0])
+    ;(descriptor?.value as AnyRecord).n = 2
+    expect(state.list[0].n).toBe(2)
+    expect(mutations).toEqual([['list']])
+  })
+
+  it('集合代理：自有属性描述符与原型/可扩展性变更同样归因', () => {
+    const bag = new Map() as unknown as AnyRecord
+    bag.meta = { n: 1 }
+    const { state, proxy, mutations } = makeHarness({ bag, other: 0 })
+    const descriptor = Object.getOwnPropertyDescriptor(proxy.bag, 'meta')
+    expect(descriptor?.value).toBe((proxy.bag as AnyRecord).meta)
+    ;(descriptor?.value as AnyRecord).n = 2
+    expect((state.bag as AnyRecord).meta.n).toBe(2)
+    expect(lastKeys(mutations)).toEqual(['bag'])
+    expect(Reflect.setPrototypeOf(proxy.bag, Object.create(Map.prototype))).toBe(true)
+    expect(lastKeys(mutations)).toEqual(['bag'])
+    expect(Reflect.preventExtensions(proxy.bag)).toBe(true)
+    expect(lastKeys(mutations)).toEqual(['bag'])
+    expect(mutations).toHaveLength(3)
+    // 不可扩展后换原型按不变量返回 false，且不得产生上报
+    expect(Reflect.setPrototypeOf(proxy.bag, Object.create(Map.prototype))).toBe(false)
+    expect(mutations).toHaveLength(3)
+  })
+
+  it('集合代理：原始值/访问器/锁定值/不存在键的描述符原样返回，不产生上报', () => {
+    const bag = new Map() as unknown as AnyRecord
+    bag.count = 3
+    Object.defineProperty(bag, 'computed', { get: () => 9, enumerable: true, configurable: true })
+    Object.defineProperty(bag, 'locked', { value: { n: 1 }, writable: false, configurable: false, enumerable: true })
+    const { state, proxy, mutations } = makeHarness({ bag, other: 0 })
+    const primitive = Object.getOwnPropertyDescriptor(proxy.bag, 'count')
+    expect(primitive?.value).toBe(3)
+    expect(primitive?.enumerable).toBe(true)
+    expect(typeof Object.getOwnPropertyDescriptor(proxy.bag, 'computed')?.get).toBe('function')
+    expect(Object.getOwnPropertyDescriptor(proxy.bag, 'locked')?.value).toBe((state.bag as AnyRecord).locked)
+    expect(Object.getOwnPropertyDescriptor(proxy.bag, 'missing')).toBeUndefined()
+    expect(mutations).toEqual([])
+  })
+
+  it('preventExtensions 未落地时不上报：对象与集合两条路径都不做虚假归因', () => {
+    // 目标自身是 preventExtensions 陷阱返回 false 的 Proxy：Reflect 如实返回 false（已实测，
+    // 单纯「已不可扩展」的目标仍返回 true，只有陷阱拒绝才会 false）
+    const lyingObject = new Proxy({ n: 1 }, { preventExtensions: () => false })
+    // Map 的内部槽不认 Proxy 接收者：get 陷阱必须把方法绑回真目标，否则 for...of 直接 TypeError
+    const lyingMap = new Proxy(new Map(), {
+      get(target, key) {
+        const value = Reflect.get(target, key, target)
+        return typeof value === 'function' ? (value as (...args: never[]) => unknown).bind(target) : value
+      },
+      preventExtensions: () => false,
+    })
+    const { proxy, mutations } = makeHarness({ obj: lyingObject, bag: lyingMap, other: 0 })
+    expect(Reflect.preventExtensions(proxy.obj)).toBe(false)
+    expect(Reflect.preventExtensions(proxy.bag)).toBe(false)
+    expect(mutations).toEqual([])
+  })
+})

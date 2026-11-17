@@ -106,8 +106,16 @@ export class StateProxyManager<S extends State = State> {
     return proxy as S
   }
 
-  /** 生成一组写保护陷阱（set / deleteProperty / defineProperty）。 */
-  private _makeWriteTraps<T extends object>(formatPath: (key: string | symbol) => string): Pick<ProxyHandler<T>, 'set' | 'deleteProperty' | 'defineProperty'> {
+  /**
+   * 生成一组写保护陷阱（set / deleteProperty / defineProperty / setPrototypeOf / preventExtensions / getOwnPropertyDescriptor）。
+   * selfPath 是对象自身的路径：原型与可扩展性变更改的是对象本身，不是某个键。
+   * wrapOwnValue 必须与该代理的 get 陷阱同口径，否则经描述符取出的子值会绕过保护。
+   */
+  private _makeWriteTraps<T extends object>(
+    selfPath: string,
+    formatPath: (key: string | symbol) => string,
+    wrapOwnValue: (obj: T, key: string | symbol, value: unknown) => unknown,
+  ): Pick<ProxyHandler<T>, 'set' | 'deleteProperty' | 'defineProperty' | 'setPrototypeOf' | 'preventExtensions' | 'getOwnPropertyDescriptor'> {
     const self = this
     return {
       set(obj: T, key: string | symbol, value: unknown, receiver: object): boolean {
@@ -150,6 +158,30 @@ export class StateProxyManager<S extends State = State> {
         const normalized = 'value' in descriptor && !forwarded ? { ...descriptor, value: self._deepUnwrap(descriptor.value) } : descriptor
         return Reflect.defineProperty(obj, key, normalized)
       },
+      setPrototypeOf(obj: T, proto: object | null): boolean {
+        if (!self._isInternalAccess()) {
+          self._handleIllegalMutation(selfPath, proto, 'setPrototypeOf')
+        }
+        // 目标不可扩展且原型不同时 Reflect.setPrototypeOf 返回 false：恒返回 true 会违反 Proxy 不变量
+        return Reflect.setPrototypeOf(obj, proto)
+      },
+      preventExtensions(obj: T): boolean {
+        if (!self._isInternalAccess()) {
+          self._handleIllegalMutation(selfPath, undefined, 'preventExtensions')
+        }
+        // 只有目标真的变为不可扩展才可返回 true（Proxy 不变量）
+        return Reflect.preventExtensions(obj)
+      },
+      getOwnPropertyDescriptor(obj: T, key: string | symbol): PropertyDescriptor | undefined {
+        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
+        // 访问器描述符没有 value 字段；不可配置且不可写的锁定值由 wrapOwnValue 内的不变量检查原样返回。
+        // 其余标志位必须逐字保留：Object.keys / JSON.stringify / 展开都靠 enumerable 判定
+        if (!descriptor || !('value' in descriptor)) {
+          return descriptor
+        }
+        const wrapped = wrapOwnValue(obj, key, descriptor.value)
+        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
+      },
     }
   }
 
@@ -180,7 +212,11 @@ export class StateProxyManager<S extends State = State> {
         return self._readChild(obj, key, value, path, false)
       },
 
-      ...self._makeWriteTraps<T>((key) => self._joinChildPath(path, key, false)),
+      ...self._makeWriteTraps<T>(
+        path,
+        (key) => self._joinChildPath(path, key, false),
+        (obj, key, value) => self._readChild(obj, key, value, path, false),
+      ),
     })
 
     this._rememberProxy(proxy, target)
@@ -243,6 +279,17 @@ export class StateProxyManager<S extends State = State> {
     return this._wrapChild(value, path, key, bracket)
   }
 
+  /**
+   * 浅保护的子值读取：只有 Map/Set 需要包装（集合变异绕过属性陷阱），纯对象按「只保护顶层」契约返回原始引用。
+   * get 与 getOwnPropertyDescriptor 共用，避免两条读取路径的包装口径漂移。
+   */
+  private _readShallowChild(target: object, key: string | symbol, value: unknown, path: string, bracket: boolean): unknown {
+    if (value !== null && typeof value === 'object' && (isMapLike(value) || isSetLike(value))) {
+      return this._readChild(target, key, value, path, bracket)
+    }
+    return value
+  }
+
   /** 非普通实例（类实例、类型化数组等）的方法绑定到原始接收者。 */
   private _bindMethod(owner: object | null, key: string | symbol, value: unknown): unknown {
     if (typeof value !== 'function' || owner === null) {
@@ -263,20 +310,14 @@ export class StateProxyManager<S extends State = State> {
     const proxy = new Proxy(target, {
       get(obj: T, key: string | symbol): unknown {
         const value = (obj as Record<string | symbol, unknown>)[key]
-        // 集合的变异绕过属性陷阱，浅保护也必须返回集合代理（内部值不递归包装）
-        if (value !== null && typeof value === 'object' && (isMapLike(value) || isSetLike(value))) {
-          // 先兑现 [[Get]] 不变量：不可配置且不可写的自有数据属性必须原样返回，
-          // 否则冻结状态上的 Map/Set 读取会抛 TypeError（深保护走 _readChild，已做同样检查）
-          const locked = lockedOwnValue(obj as object, key)
-          if (locked.locked) {
-            return locked.value
-          }
-          return self._wrapChild(value, path, key, Array.isArray(target))
-        }
-        return value
+        return self._readShallowChild(obj as object, key, value, path, Array.isArray(target))
       },
       // 浅保护包装的若是数组，索引路径与深保护保持同一口径（[0] 而不是 0）
-      ...self._makeWriteTraps<T>((key) => self._joinChildPath(path, key, Array.isArray(target))),
+      ...self._makeWriteTraps<T>(
+        path,
+        (key) => self._joinChildPath(path, key, Array.isArray(target)),
+        (obj, key, value) => self._readShallowChild(obj, key, value, path, Array.isArray(target)),
+      ),
     })
 
     this._rememberProxy(proxy, target)
@@ -332,7 +373,12 @@ export class StateProxyManager<S extends State = State> {
         return self._readChild(arr, key, (arr as Record<string | symbol, unknown>)[key], path, false)
       },
 
-      ...self._makeWriteTraps<T>((key) => self._joinChildPath(path, key, true)),
+      ...self._makeWriteTraps<T>(
+        path,
+        (key) => self._joinChildPath(path, key, true),
+        // 描述符值的路径口径跟随 get：下标与符号键用 [key]，其余自有键用 .key
+        (arr, key, value) => self._readChild(arr, key, value, path, typeof key === 'symbol' || (typeof key === 'string' && isIndexKey(key))),
+      ),
     })
 
     this._rememberProxy(proxy, target)
@@ -375,7 +421,12 @@ export class StateProxyManager<S extends State = State> {
         methodCache.set(key, { source: raw, method: bound })
         return bound
       },
-      ...self._makeWriteTraps<T>((key) => self._joinChildPath(path, key, false)),
+      ...self._makeWriteTraps<T>(
+        path,
+        (key) => self._joinChildPath(path, key, false),
+        // 描述符只涉及自有属性，与 get 的自有属性分支同口径
+        (obj, key, value) => self._readChild(obj, key, value, path, false),
+      ),
     })
 
     this._rememberProxy(proxy, target as object)

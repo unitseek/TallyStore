@@ -64,6 +64,8 @@ await mapWithConcurrency(files, CONCURRENCY, async (file) => {
     minify: true,
     charset: 'utf8',
     sourcefile: path.relative(root, file),
+    // 对齐 tsc/ts-jest 在 ES2020 下的赋值语义：esbuild 默认 define 会把无初值类字段建成自有可枚举 undefined
+    tsconfigRaw: { compilerOptions: { useDefineForClassFields: false } },
   })
   const outFile = path.join(outDir, path.relative(srcDir, file)).replace(/\.ts$/, '.js')
   await mkdir(path.dirname(outFile), { recursive: true })

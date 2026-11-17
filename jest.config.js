@@ -42,7 +42,7 @@ export default {
       statements: 98,
     },
   },
-  coverageReporters: ['text-summary', 'text', 'json-summary'],
+  coverageReporters: ['text-summary', 'text', 'json-summary', 'json'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
   testTimeout: 10000,
   verbose: false,

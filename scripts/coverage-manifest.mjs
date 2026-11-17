@@ -3,7 +3,7 @@
  * 核心模块覆盖率清单（ 验收 7 / FR-DECISIONS ）
  *
  * 输入：coverage/coverage-summary.json（jest json-summary reporter）
- *       coverage/coverage-final.json（jest json reporter，可选；用于把缺口定位到行）
+ *       coverage/coverage-final.json（jest json reporter，必需；用于把缺口定位到行，缺失或过期即退出码 1）
  *       scripts/core-coverage-exceptions.json（缺口例外清单：file/line/metric/reason/owner）
  * 输出：coverage/core-manifest.json（gitignored；CI 作为 release artifact 归档）
  *
@@ -12,7 +12,7 @@
  * - 达不到 100% 的指标，每条未覆盖语句/分支/函数必须在例外清单登记原因与 owner，否则退出码 1；
  * - 全局阈值仍由 jest.config.js 维持 98%（：不把全局阈值改为 100%）。
  *
- * 用法：pnpm run coverage:manifest（需先跑 test:ci 生成 coverage/coverage-summary.json）
+ * 用法：pnpm run coverage:manifest（需先跑 test:ci 或 test:coverage 生成 coverage-summary.json 与 coverage-final.json）
  */
 
 import { execFileSync } from 'node:child_process'
@@ -130,7 +130,11 @@ const exceptionsFile = readJson(exceptionsPath, 'scripts/core-coverage-exception
 const exceptions = validateExceptions(Array.isArray(exceptionsFile.exceptions) ? exceptionsFile.exceptions : [])
 
 const finalFresh = fs.existsSync(finalPath) && fs.statSync(finalPath).mtimeMs >= fs.statSync(summaryPath).mtimeMs - FRESHNESS_TOLERANCE_MS
-const uncoveredTable = finalFresh ? loadUncoveredLines(readJson(finalPath, 'coverage/coverage-final.json')) : null
+// 缺行级明细时一条登记就能豁免整文件整指标，等于门禁空转，故直接失败而非降级
+if (!finalFresh) {
+  fail('coverage/coverage-final.json 缺失或早于 coverage-summary.json，无法行级校验（请重跑 pnpm run test:ci 或 test:coverage，二者均须启用 json reporter）')
+}
+const uncoveredTable = loadUncoveredLines(readJson(finalPath, 'coverage/coverage-final.json'))
 
 const coreModules = []
 const problems = []
@@ -171,16 +175,7 @@ for (const module of CORE_MODULES) {
     const fileExceptions = exceptions.filter(
       (entry) => entry.file === module.file && (entry.metric === metric || (metric === 'lines' && entry.metric === 'statements')),
     )
-    const lines = uncoveredTable === null ? null : [...((uncoveredTable.get(module.file) ?? {})[metric] ?? [])].sort((a, b) => a - b)
-    if (lines === null) {
-      // CI 未产出 coverage-final.json 时只能做文件级登记校验（行号无法验证）
-      if (fileExceptions.length === 0) {
-        unmatched.push({ metric, reason: '指标未达 100% 且无任何例外登记（且缺少 coverage-final.json，无法行级定位）' })
-      } else {
-        for (const entry of fileExceptions) matchedExceptions.push({ metric, line: entry.line, kind: entry.kind, owner: entry.owner, lineVerified: false })
-      }
-      continue
-    }
+    const lines = [...((uncoveredTable.get(module.file) ?? {})[metric] ?? [])].sort((a, b) => a - b)
     if (lines.length === 0) {
       if (fileExceptions.length === 0) unmatched.push({ metric, reason: '汇总显示缺口但行级明细为空且无例外登记' })
       else for (const entry of fileExceptions) matchedExceptions.push({ metric, line: entry.line, kind: entry.kind, owner: entry.owner, lineVerified: false })

@@ -28,7 +28,7 @@ TallyStore 是只面向原生微信小程序的状态管理库：零运行时依
 | 单元/行为测试 | `pnpm test` |
 | 覆盖率测试 | `pnpm run test:coverage` |
 | 格式检查 | `pnpm run format:check` |
-| 模块文档检查 | `node ../governance/tools/check-module-docs.mjs --module .` |
+| 模块文档检查 | `node ../governance/tools/check-module-docs.mjs --module TallyStore` |
 | 构建产物 | `pnpm run build` |
 
 ## 5. 提交前检查

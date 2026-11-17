@@ -148,8 +148,9 @@ src/
 
 ## 质量策略
 
-- **单元测试**：`tests/unit/`（用例数以 `pnpm test` 输出为准，不在文档固化易漂移数字）；覆盖率阈值 98%（核心模块实测 100%：lines / statements / functions /
-  branches），CI 阈值 98%。测试约定见 [tests/CONVENTIONS.md](../tests/CONVENTIONS.md)。
+- **单元测试**：`tests/unit/`（用例数以 `pnpm test` 输出为准，不在文档固化易漂移数字）；全局覆盖率阈值 98%（`jest.config.js`），核心模块目标四维 100%、
+  未达标须逐条登记例外，实际结果以 `pnpm run coverage:manifest` 生成的 `coverage/core-manifest.json` 为准。测试约定见
+  [tests/CONVENTIONS.md](../tests/CONVENTIONS.md)。
 - **文档一致性**：`tests/unit/docs.test.ts` 随 `test:ci` 执行，检查相对链接与锚点、已删除能力、
   Store 公开成员与运行时导出是否都在 `docs/API.md` 登记、代码围栏是否成对。
 - **宿主模拟 e2e**：`examples/miniprogram/e2e/host-smoke.mjs` 在临时目录加载 `dist-weapp`，

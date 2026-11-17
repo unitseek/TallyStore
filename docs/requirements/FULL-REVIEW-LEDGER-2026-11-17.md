@@ -536,7 +536,7 @@ vendored 落在仓库根故 `tools/` 不存在，governance 落在 governance �
 
 **授权来源**：用户「首批修复源码」→ 执行 §7.2 的 4 行；用户「跑 examples:sync 更新镜像」→ 执行 §8.4 的选项 A；
 用户「提交全部改动，不推送」→ 单提交 `24c9e21`（§8.5）。
-**状态：4 行已执行并验证，镜像已同步，已提交、未推送；该提交落地时工作树干净**（第二批 6 行 src 修复见 §9，当前工作树有未提交改动）。
+**状态：4 行已执行并验证，镜像已同步，已提交、未推送；该提交落地时工作树干净**（第二批 6 行 src 修复见 §9，已随 `859fb3f` 提交）。
 该提交含 **13 个文件**（5 份源码/配置/文档 + 7 份镜像 + 本台账），652 增 24 删。
 **未触碰**：`src/` 任何文件、发布态（无 commit / tag / push / publish）、公开 API 面、`../governance`。
 
@@ -664,7 +664,7 @@ core/store/StoreNotifier.js
 ## 9. 第二批执行记录：6 行无分叉 src bug（记账 2026-11-18）
 
 **授权来源**：用户「代码bug修复」→ 选定「6 行无分叉 src bug」= **S1-01、S1-02、S1-04、S1-05、S1-07、S3-02**。
-**状态：6 行已修复并验证，dist 已重建、镜像已同步；全部改动未提交、未推送。**
+**状态：6 行已修复并验证，dist 已重建、镜像已同步；已随单提交 `859fb3f` 落盘、未推送，工作树干净**（提交核查见 §9.6）。
 改动面 **23 份文件**（机械点数 `git status --porcelain`）= 7 src + 8 tests + 1 例外清单 + 7 镜像。
 **未触碰**：12 行有分叉/待裁决的 bug、公开 API 面（`api:report` 仍 **58** 个名字）、`../governance`、发布态、`scripts/size-baseline.json`。
 每行都走「根因复验 → 失败用例 → 最小修复 → 验证」，**没有**顺手重构、没有 bundled 改动。
@@ -692,25 +692,25 @@ registryOrigin 1（业务 src 目录不被误排除）。
 
 ### 9.2 门禁前后对照（全部本地实测；「前」= 首批提交后的 HEAD `4753cf0`）
 
-| 门禁                                                 | 修复前                                             | 修复后                                                                                                                                             | 结论                                                                       |
-| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `typecheck` / `typecheck:tests`                      | exit 0 / exit 0                                    | exit 0 / exit 0                                                                                                                                    | 不变                                                                       |
-| `test:ci`                                            | 63 suites / **1141** tests 全绿                    | **63 suites / 1185 tests 全绿**，16.6s                                                                                                             | **+44 用例，零回归**                                                       |
-| 覆盖率四维                                           | stmts 99.84 / bran 99.08 / func 99.81 / line 99.87 | stmts **99.85**（3350/3355）/ bran **99.10**（1996/2014）/ func 99.81（554/555）/ line 99.87（3151/3155）                                          | **四维全部 ≥ 基线**                                                        |
-| `coverage:manifest`                                  | exit 0；7/2/5/0；例外 16；gap 0                    | exit 0；modules **7** / pass **2** / excp **5** / fail **0** / 例外 **16**（未增）/ gap **0**；`lineVerified` **17/17 true**、`coverageGapDebt=[]` | 中途曾 exit 1，处置见 §9.3                                                 |
-| `api:report --check`                                 | 58 个名字                                          | **58 个名字**                                                                                                                                      | 公开 API 面未变                                                            |
-| `format:check`                                       | exit 1，4 份 md                                    | exit 1，**同一批 4 份**（AGENTS.md、docs/README.md、ENTERPRISE-READINESS-REVIEW-2026-10-28.md、PRD.md）                                            | **零新增失败**；本台账 prettier 合规（N-01 未动）                          |
-| `size:gate`                                          | raw **112,375 B** ≤ 122,880 B                      | raw **114,521 B** ≤ 122,880 B；35 文件 / gzip 47.0 KB                                                                                              | 通过，**+2,146 B**；**基线文件未改**                                       |
-| `build:weapp` / `build`                              | exit 0                                             | exit 0；37 源模块 → 34 js                                                                                                                          | 不变                                                                       |
-| `e2e`                                                | 46 项                                              | **46/46**                                                                                                                                          | 不变                                                                       |
-| `smoke:dual-renderer`                                | WebView 41/41、Skyline 5/5                         | WebView **41/41**、Skyline **5/5**                                                                                                                 | 模拟通过；**真机仍 pending**                                               |
-| `check:repro`                                        | 35 文件 sha256 全等                                | 两次构建 **35/35 sha256 全等**                                                                                                                     | 可复现性保持                                                               |
-| `check:publish` / `check:boundary` / `check:privacy` | exit 0                                             | exit 0                                                                                                                                             | 不变                                                                       |
-| `release:metadata`                                   | exit 0（dry-run）                                  | exit 0（dry-run，**无 `--tag`**）                                                                                                                  | 未触发布态                                                                 |
-| `docs-lint`                                          | 31 文件 / 74 表格 / 216 链接 / errors 0 / warn 1   | **31 文件 / 76 表格 / 216 链接 / errors 0 / warn 1**                                                                                               | 唯一 WARN 仍是「台账未登记索引」；表格数为本批新增表与 §5 碎片合并后的净值 |
-| `check-docs-version` / `check-docs-examples`         | exit 0                                             | exit 0（version=0.1.0；3 页面四件套、2 库导入、1 分包）                                                                                            | 不变                                                                       |
-| 模块文档（AGENTS.md 命令）                           | PASS / findings 0                                  | **PASS / modules 1 / findings 0**                                                                                                                  | 首批修复保持                                                               |
-| CI 镜像门禁（`ci.yml:52-54`）                        | exit 0（已提交态）                                 | **exit 1（未提交态）**                                                                                                                             | **预期**，须 src + 镜像同提交，见 §9.4                                     |
+| 门禁                                                 | 修复前                                             | 修复后                                                                                                                                             | 结论                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `typecheck` / `typecheck:tests`                      | exit 0 / exit 0                                    | exit 0 / exit 0                                                                                                                                    | 不变                                                                                  |
+| `test:ci`                                            | 63 suites / **1141** tests 全绿                    | **63 suites / 1185 tests 全绿**，16.6s                                                                                                             | **+44 用例，零回归**                                                                  |
+| 覆盖率四维                                           | stmts 99.84 / bran 99.08 / func 99.81 / line 99.87 | stmts **99.85**（3350/3355）/ bran **99.10**（1996/2014）/ func 99.81（554/555）/ line 99.87（3151/3155）                                          | **四维全部 ≥ 基线**                                                                   |
+| `coverage:manifest`                                  | exit 0；7/2/5/0；例外 16；gap 0                    | exit 0；modules **7** / pass **2** / excp **5** / fail **0** / 例外 **16**（未增）/ gap **0**；`lineVerified` **17/17 true**、`coverageGapDebt=[]` | 中途曾 exit 1，处置见 §9.3                                                            |
+| `api:report --check`                                 | 58 个名字                                          | **58 个名字**                                                                                                                                      | 公开 API 面未变                                                                       |
+| `format:check`                                       | exit 1，4 份 md                                    | exit 1，**同一批 4 份**（AGENTS.md、docs/README.md、ENTERPRISE-READINESS-REVIEW-2026-10-28.md、PRD.md）                                            | **零新增失败**；本台账 prettier 合规（N-01 未动）                                     |
+| `size:gate`                                          | raw **112,375 B** ≤ 122,880 B                      | raw **114,521 B** ≤ 122,880 B；35 文件 / gzip 47.0 KB                                                                                              | 通过，**+2,146 B**；**基线文件未改**                                                  |
+| `build:weapp` / `build`                              | exit 0                                             | exit 0；37 源模块 → 34 js                                                                                                                          | 不变                                                                                  |
+| `e2e`                                                | 46 项                                              | **46/46**                                                                                                                                          | 不变                                                                                  |
+| `smoke:dual-renderer`                                | WebView 41/41、Skyline 5/5                         | WebView **41/41**、Skyline **5/5**                                                                                                                 | 模拟通过；**真机仍 pending**                                                          |
+| `check:repro`                                        | 35 文件 sha256 全等                                | 两次构建 **35/35 sha256 全等**                                                                                                                     | 可复现性保持                                                                          |
+| `check:publish` / `check:boundary` / `check:privacy` | exit 0                                             | exit 0                                                                                                                                             | 不变                                                                                  |
+| `release:metadata`                                   | exit 0（dry-run）                                  | exit 0（dry-run，**无 `--tag`**）                                                                                                                  | 未触发布态                                                                            |
+| `docs-lint`                                          | 31 文件 / 74 表格 / 216 链接 / errors 0 / warn 1   | **31 文件 / 77 表格 / 216 链接 / errors 0 / warn 1**                                                                                               | 唯一 WARN 仍是「台账未登记索引」；表格数为本批新增表（含 §9.6）与 §5 碎片合并后的净值 |
+| `check-docs-version` / `check-docs-examples`         | exit 0                                             | exit 0（version=0.1.0；3 页面四件套、2 库导入、1 分包）                                                                                            | 不变                                                                                  |
+| 模块文档（AGENTS.md 命令）                           | PASS / findings 0                                  | **PASS / modules 1 / findings 0**                                                                                                                  | 首批修复保持                                                                          |
+| CI 镜像门禁（`ci.yml:52-54`）                        | exit 0（已提交态）                                 | 提交前 **exit 1**（预期）→ 提交后按 CI 原序列复跑 **两步均 exit 0**                                                                                | 见 §9.4 / §9.6                                                                        |
 
 **台账自身的机械复核**（脚本从本文件重算，非手算）：§3 仍 **92 行**、high **13** / medium **37** / low **42**（和 = 92 ✓）、无重号、每片 ≤12；
 类别分布 bug 20 / contract 20 / documentation 18 / test 13 / maintainability 6 / security 6 / style 5 / performance 4（和 = 92 ✓）。
@@ -749,8 +749,9 @@ registryOrigin 1（业务 src 目录不被误排除）。
 | `examples:sync`    | exit 0，35 文件 / 111.8 KB；**幂等**：二次运行后仍是同一批 7 份 `M`，零新增改动                                                      |
 | CI 镜像门禁        | **当前 exit 1**（`git diff --exit-code` 与 `git status --porcelain` 均非空）——**提交前的预期态**，见下                               |
 
-`ci.yml:52-54` 要求 **committed 镜像 == 由 committed 源码构建出的产物**。src 改动尚未提交，故该门禁此刻必红；
-与首批同构，须 **src + 镜像同一个提交**才绿（粒度理由见 §8.5，不重复论证）。**我没有为了让它变绿而提交**。
+`ci.yml:52-54` 要求 **committed 镜像 == 由 committed 源码构建出的产物**。src 改动未提交时该门禁必红（提交前实测 exit 1）；
+与首批同构，须 **src + 镜像同一个提交**才绿（粒度理由见 §8.5，不重复论证）。
+**我没有为了让它变绿而提前提交**：先在未提交态如实记 exit 1，用户点单「提交这批改动，不推送」后才提交，复跑转绿（§9.6）。
 
 ### 9.5 未做（不在授权内）
 
@@ -763,4 +764,23 @@ registryOrigin 1（业务 src 目录不被误排除）。
   改基线等于放宽门禁，须单独裁决，**我没有顺手更新它**；
 - **真机 / 开发者工具验证仍 pending**：`smoke:dual-renderer` 是宿主模拟（WebView **41/41**、Skyline **5/5**），
   S3-02 的框架提升模型、S1-07 的真机栈格式都还没有真机证据；
-- **未提交、未推送**。
+- **已提交 `859fb3f`、未推送**（§9.6）；推送、合 main、tag、发布**都未做**，属不可逆动作，须逐项单独确认。
+
+### 9.6 已提交（用户批准「提交这批改动，不推送」）
+
+**提交粒度：单个提交**，理由同 §8.5——src 与镜像拆开会让中间那个提交的镜像与由该提交源码构建的产物不一致，`ci.yml:53` 必红。
+
+**提交前核查（实测）**：`core.hooksPath` 未设置、无 `.husky` 目录、`.git/hooks` 无非 sample 项 → **无 pre-commit 钩子**，
+那 4 份既有不合规 md 不阻断提交（**未使用 `--no-verify`**）。按显式路径暂存（镜像用 `git add -u` 只收 tracked 修改），
+暂存集**恰 24 份全为 `M`**，无新增/删除、无未暂存残留、无未跟踪文件。
+
+| 项           | 实测结果                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 提交         | **`859fb3f`** on `develop`，`fix: close proxy write escapes and unbind leak paths`，24 files / **1002 增 73 删**                                                   |
+| 提交后工作树 | `git status --porcelain` **为空**                                                                                                                                  |
+| CI 序列复跑  | `build:weapp` exit 0 → `examples:sync` exit 0 → **`git diff --exit-code` exit 0**（ci.yml:53）→ **`test -z "$(git status --porcelain …)"` exit 0**（ci.yml:54）    |
+| 复跑后工作树 | 仍**为空**                                                                                                                                                         |
+| 推送         | **未推送**。`git status -sb` = `## develop...origin/develop [ahead 26]`——其中 **25 个是本次之前就未推送的提交**，本次只新增 1 个（本节落盘的 docs-only 提交再 +1） |
+
+**本节自身的修订**：提交前 §9 的状态行、§9.2 与 §9.4 的门禁行、§9.5 末条都写「未提交」，
+提交后即刻失真，故按「当前陈述必须改」原则改写，并以第二个 docs-only 提交落盘（不影响产物与镜像，CI 镜像门禁仍绿）。

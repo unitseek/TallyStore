@@ -94,7 +94,7 @@ function checkOne(name, cfg) {
     if (st.isFile() && st.size === 0) issues.push('0 字节 ' + rel);
   }
   if (fs.existsSync(path.join(dir, 'LICENSE.txt'))) issues.push('存在非规范 LICENSE.txt（应为 LICENSE）');
-  if (release) {
+  if (release && cfg.releaseReady === true) {
     for (const rel of ['docs/releasing.md', 'docs/testing.md']) {
       if (!exempt.has(rel) && !fs.existsSync(path.join(dir, rel))) issues.push('发布缺少 ' + rel);
     }
@@ -103,9 +103,19 @@ function checkOne(name, cfg) {
   issues.push(...ledgerIssues(dir, path.basename(dir)));
   const read = (rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
   const readme = read('README.md');
+  if (cfg.readmeTemplate !== false) {
+    if (!/^##\s*定位/m.test(readme)) issues.push('README 缺“定位”节');
+    if (!/^##\s*边界/m.test(readme)) issues.push('README 缺“边界”节');
+    if (!/Slogan/i.test(readme)) issues.push('README 缺 Slogan');
+  }
+  if (cfg.docsIndex !== false && ['L1', 'L2', 'L3'].includes(level)) {
+    const index = read('docs/README.md');
+    if (!index.includes('requirements/')) issues.push('docs/README.md 未链接 requirements/');
+    if (!index.includes('testing.md')) issues.push('docs/README.md 未链接 testing.md');
+  }
   const first = readme.split(/\r?\n/).find((l) => l.trim());
   if (first && !/^# /.test(first)) issues.push('README 首行不是 H1');
-  if (!exempt.has('CHANGELOG.md')) { const ch = read('CHANGELOG.md'); if (ch && !/Unreleased/i.test(ch)) issues.push('CHANGELOG 缺 Unreleased'); if (release && ch && !/^##\s*\[?\d/m.test(ch)) issues.push('CHANGELOG 无已发布版本'); }
+  if (!exempt.has('CHANGELOG.md')) { const ch = read('CHANGELOG.md'); if (ch && !/Unreleased/i.test(ch)) issues.push('CHANGELOG 缺 Unreleased'); if (release && cfg.releaseReady === true && ch && !/^##\s*\[?\d/m.test(ch)) issues.push('CHANGELOG 无已发布版本'); }
   const lic = read('LICENSE');
   const license = cfg.license || defaults.license || 'Apache-2.0';
   if (lic) {

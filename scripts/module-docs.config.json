@@ -19,7 +19,8 @@
         "docs/testing.md"
       ],
       "readmeTemplate": false,
-      "docsIndex": false
+      "docsIndex": false,
+      "adoption": "S1"
     }
   }
 }

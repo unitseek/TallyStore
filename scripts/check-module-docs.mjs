@@ -18,6 +18,7 @@ const reportPath = getArg('--report');
 const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 const modules = config.modules || {};
 const defaults = config.defaults || {};
+const ADOPTION = new Set(['S1', 'S2', 'S3', 'E']);
 
 function requiredFiles(cfg) {
   const level = cfg.level || defaults.level || 'L0';
@@ -103,6 +104,15 @@ function checkOne(name, cfg) {
   issues.push(...ledgerIssues(dir, path.basename(dir)));
   const read = (rel) => { const p = path.join(dir, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
   const readme = read('README.md');
+  const adoption = cfg.adoption || defaults.adoption;
+  if (!adoption || !ADOPTION.has(adoption)) issues.push('采用等级缺失或非法：' + (adoption || '—'));
+  else {
+    if (!/^##\s*采用等级/m.test(readme)) issues.push('README 缺“采用等级”节');
+    else if (adoption === 'S1' && !/独立可嵌入/.test(readme)) issues.push('README 采用等级未写明 S1 独立可嵌入');
+    else if (adoption === 'S2' && !/宿主/.test(readme)) issues.push('README 采用等级未写明宿主要求');
+    else if (adoption === 'S3' && !/不是业务库|平台契约|平台工具/.test(readme)) issues.push('README 采用等级未说明 S3 平台属性');
+    else if (adoption === 'E' && !/企业专属|Armatura/.test(readme)) issues.push('README 采用等级未说明 E 企业属性');
+  }
   if (cfg.readmeTemplate !== false) {
     if (!/^##\s*定位/m.test(readme)) issues.push('README 缺“定位”节');
     if (!/^##\s*边界/m.test(readme)) issues.push('README 缺“边界”节');
@@ -125,7 +135,7 @@ function checkOne(name, cfg) {
   const notice = read('NOTICE');
   if (notice && (!/UnitSeek/.test(notice) || !/Apache License/i.test(notice))) issues.push('NOTICE 缺 UnitSeek/Apache 声明');
   for (const rel of ['README.md', 'docs/README.md']) { const t = read(rel); if (/\bTODO\b|\bTBD\b/.test(t)) issues.push('含 TODO/TBD：' + rel); }
-  return { name: path.basename(dir), level, type, issues };
+  return { name: path.basename(dir), level, adoption: adoption || '—', type, issues };
 }
 
 const rawModule = getArg('--module');
@@ -141,8 +151,8 @@ for (const r of results) {
   console.log('WARN ' + r.name + ' [' + r.level + '] ' + r.issues.join('; '));
 }
 if (reportPath) {
-  const lines = ['# 模块文档基线报告', '', '> 生成命令：node tools/check-module-docs.mjs --all --report docs/reports/module-docs-baseline.md', '', '| 模块 | 级别 | 结论 | 缺口 |', '| ---- | ---- | ---- | ---- |'];
-  for (const r of results) lines.push('| ' + r.name + ' | ' + r.level + ' | ' + (r.issues.length ? '待补' : '通过') + ' | ' + (r.issues.length ? r.issues.join('；') : '—') + ' |');
+  const lines = ['# 模块文档基线报告', '', '> 生成命令：node tools/check-module-docs.mjs --all --report docs/reports/module-docs-baseline.md', '', '| 模块 | 级别 | 采用等级 | 结论 | 缺口 |', '| ---- | ---- | ---- | ---- | ---- |'];
+  for (const r of results) lines.push('| ' + r.name + ' | ' + r.level + ' | ' + r.adoption + ' | ' + (r.issues.length ? '待补' : '通过') + ' | ' + (r.issues.length ? r.issues.join('；') : '—') + ' |');
   lines.push('', '合计：' + results.length + ' 个模块，' + totalMissing + ' 项缺口。');
   const abs = path.resolve(TOOL_ROOT, reportPath); fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, lines.join('\n') + '\n', 'utf8');
   console.log('report: ' + path.relative(ROOT, abs));

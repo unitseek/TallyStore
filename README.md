@@ -28,6 +28,13 @@ pnpm add @unitseek/tallystore
 - **仅支持原生微信小程序**：发布产物只有微信用的 CJS 与类型声明，不支持 Node / 浏览器 / Taro / uni-app
 - 零运行时依赖，也不依赖 `tslib`；Node ≥ 22 只与开发和构建有关
 
+## 采用等级
+
+**S1 独立可嵌入**：可作为 npm 依赖嵌入原生微信小程序，不依赖 UnitSeek Java 矩阵或 Armatura。
+
+- 适用场景：原生微信小程序的状态管理、持久化与调试。
+- 不适用场景：Node、浏览器、Taro、uni-app 或需要 Java 宿主运行时的场景。
+
 ## 快速开始
 
 三步接入：创建 Store、接入页面、在开发者工具里构建 npm。

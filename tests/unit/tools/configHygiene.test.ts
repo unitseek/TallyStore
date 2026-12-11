@@ -102,4 +102,10 @@ describe('仓库配置卫生（low backlog 批）', () => {
       .filter((line) => line !== '' && !line.startsWith('#'))
     expect(lines).toContain('.superpowers/')
   })
+  it('体积门禁：硬预算 128KB，基线保有至少 4KB 余量', () => {
+    const budgetKb = Number((read('scripts/size.mjs').match(/const RAW_BUDGET_BYTES = (\d+) \* 1024/) ?? [])[1])
+    expect(budgetKb).toBe(128)
+    const baseline = JSON.parse(read('scripts/size-baseline.json')) as { distWeappBytes: number }
+    expect(128 * 1024 - baseline.distWeappBytes).toBeGreaterThanOrEqual(4 * 1024)
+  })
 })

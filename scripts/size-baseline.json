@@ -3,5 +3,5 @@
   "distWeappGzipBytes": 51546,
   "coreClosureBytes": 103713,
   "recordedAt": "2026-12-12",
-  "note": "第一、二批修复后的基线（develop，尚未发布；原 v0.1.0 基线 raw 114,625B）：raw 121792B；预算 120KB；每版本增长容差 +2KB 或 +3%。"
+  "note": "三批修复后的基线（develop，未发布；原 v0.1.0 基线 raw 114,625B）：raw 121792B；预算 128KB（2026-12-12 评审由 120KB 上调，余量约 9.1KB）；每版本增长容差：+2KB 与 +3% 两项同时超出才阻断。"
 }

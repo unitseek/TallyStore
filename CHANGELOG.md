@@ -45,6 +45,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - `sync-wiki`：0 个公开页面时 exit 1（`--allow-empty` 显式放行），不再把空镜像推上 wiki。
 - 集成层内部模块按职责拆分（`mapping` / `mapper` / `host` / `delivery`），删除
   `src/integrations/utils.ts` 与死 barrel `src/core/store/index.ts`；纯类型模块 `types.ts` 不再产出运行时文件。
+- 体积门禁硬预算 120KB → 128KB（三批修复后余量不足 1KB）：基线 raw 121,792B 不变，余量恢复
+  到约 9.1KB；`scripts/size-baseline.json` 的增长容差说明同步改为「两项同时超出才阻断」。
 
 ### Fixed
 

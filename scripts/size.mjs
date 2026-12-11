@@ -7,7 +7,7 @@
  * - 核心入口闭包：index.js 及其 require 可达的模块图（避免「核心库 ≤XKB」的不可判定口径）。
  *
  * 门禁（--budget）：
- * - raw 超过硬预算（120KB，锚定 FR 修复批次实测 111.6KB + 评审余量）→ 失败；
+ * - raw 超过硬预算（128KB，2026-12-12 评审由 120KB 上调：三批修复后余量不足 1KB）→ 失败；
  * - 相对基线 scripts/size-baseline.json 增长同时超过 +2KB 且 +3% → 失败
  *   （「或」口径：只要一项在容差内即通过，超出需架构评审并在发布说明记录）。
  */
@@ -21,11 +21,12 @@ const root = repoRoot
 const jsonMode = process.argv.includes('--json')
 const budgetMode = process.argv.includes('--budget')
 
-/** raw 硬预算（字节）：微信整目录拷贝计费口径；调整需架构评审并同步需求文档。
- * v0.1.0 发布预算 120KB（当前约 114.6KB，余量约 8.1KB）；每版本增长容差 +2KB 或 +3%，
- * 超出需评审并记录；发布后回补目标 92KB（优先错误消息表压缩与后续能力体积控制）。
+/** raw 硬预算（字节）：微信整目录拷贝计费口径；调整需架构评审。
+ * 2026-12-12 评审：120KB → 128KB（三批修复后实测 121,792B，余量曾不足 1KB；现余量约 9.1KB）。
+ * PRD v0.1.0 的 AC-01 仍锚定 120KB（已发布版本的冻结需求），随 0.2.0 需求修订同步；
+ * 发布后回补目标 92KB（优先错误消息表压缩与后续能力体积控制）。
  */
-const RAW_BUDGET_BYTES = 120 * 1024
+const RAW_BUDGET_BYTES = 128 * 1024
 /** 每版本增长容差：绝对值（字节）与相对比例，两项同时超出才阻断 */
 const GROWTH_TOLERANCE_BYTES = 2 * 1024
 const GROWTH_TOLERANCE_RATIO = 0.03

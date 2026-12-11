@@ -266,6 +266,8 @@ function installPersistence<S extends State>(store: Store<S>, rawOptions?: Persi
   // 会打到下方安装后才注册的订阅上。该通知只承载「恢复本身」的内容，不应触发回写——
   // 否则安装后立即覆写同一 tick 内其他实例写入的新数据，且每次启动都重写磁盘
   // （lastSaved 去重被绕过）。仅在首次通知且内容与恢复结果一致时吸收一次
+  // 恢复时发生迁移 / 补信封的待办：订阅注册后立即补写一次升级信封（同步通知下恢复自身的通知先于订阅派发）
+  let pendingUpgradeWrite = false
   let absorbedSerialized: string | null = null
   // lastSaved 提前到恢复块之前：恢复成功后需要用它种子化，让卸载 flush 的去重覆盖恢复载荷
   let lastSaved: string | null = null
@@ -368,6 +370,7 @@ function installPersistence<S extends State>(store: Store<S>, rawOptions?: Persi
    * @param pendingUpgrade 存储载荷是否需要升级写回（迁移链执行过 / 裸对象补信封）
    */
   function applyRestoredState(filteredState: Partial<S>, pendingUpgrade: boolean): void {
+    pendingUpgradeWrite = pendingUpgrade
     // 恢复时使用 $patch 合并语义：filter 可能只持久化了部分键，
     // 若用 $replaceState 整体替换会丢失未持久化的运行时键（如 UI 态/临时态）
     store.$patch(filteredState)
@@ -485,6 +488,20 @@ function installPersistence<S extends State>(store: Store<S>, rawOptions?: Persi
     },
     { readOnly: true },
   )
+
+  // 同步通知下恢复自身的通知先于订阅注册派发，监听器收不到；升级信封必须显式补写一次，
+  // 否则存储停在旧版本、每次启动重跑迁移。async 模式下随后的延迟通知会因 lastSaved 相同而去重
+  if (pendingUpgradeWrite) {
+    pendingUpgradeWrite = false
+    try {
+      saveState(filterFn(store.getState()))
+    } catch (error) {
+      if (!isProduction()) {
+        console.error('[TallyStore][persistence] 升级写回失败：', error)
+      }
+      reportPersistenceError('save', error instanceof Error ? error.message : String(error), error)
+    }
+  }
 
   function saveState(rawState: Partial<S>): void {
     // 卸载后不再执行保存操作

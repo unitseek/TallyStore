@@ -21,6 +21,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - destroy 之后在途异步 action 仍可用 `this.state` 静默写入的问题：现在与 `setState` 同口径抛错且不落地。
 - `ACTION_EXECUTION_ERROR` 的 `context` 不再携带 action 原始实参（改为 `argsCount`）；敏感键的非法直写
   错误消息不再回显原值。
+- persistence 在默认同步通知下恢复发生迁移 / 补版本信封后不再立即写回：现在安装完成后立即
+  把升级后的信封写回存储，不依赖下一次状态变更。
 
 ## [0.1.0] - 2026-10-28
 

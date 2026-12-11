@@ -500,7 +500,8 @@ store.use(plugin)
 - **配额告警**：落盘载荷按 UTF-8 字节估算 ≥900KB（微信单 key 上限 1MB）时经
   `onError(PERSISTENCE_ERROR, 'persistence')` 告警一次并附收缩建议；写满抛错走既有失败兜底。
 - **升级写回**：仅当恢复发生迁移或补版本信封（`pendingUpgrade`）时，
-  恢复后的首个通知会立即按当前 schema 升级写回一次（不依赖下一次真实变更或卸载）；若只是
+  插件安装完成后立即按当前 schema 升级写回一次（不依赖下一次状态变更或卸载；`notify.async`
+  下恢复自身的延迟通知因去重基线已一致而不会重复写）；若只是
   默认键/filter 归一造成的文本差异，不再强制重写，避免共享 key 的陈旧覆盖。
 - **未知选项**：拼错的选项名（如 `schemaVerion`）不再静默忽略——开发期 `console.warn` +
   两期 `onError(INVALID_CONFIG, 'persistence')` 上报。

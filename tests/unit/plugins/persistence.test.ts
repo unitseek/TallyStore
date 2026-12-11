@@ -1153,7 +1153,7 @@ describe('persistencePlugin · 恢复后升级写回 / 配额单次序列化', (
     store.destroy()
   })
 
-  it('迁移待升级 + notify.async：恢复后的首个通知即完成升级写回，无需等 destroy', () => {
+  it('迁移待升级 + notify.async：安装后立即完成升级写回，延迟通知不重复写', () => {
     const { backend, map, writes } = memoryBackend({
       k: JSON.stringify({ $tallyV: 1, $tallyD: { count: 5 } }),
     })
@@ -1167,15 +1167,71 @@ describe('persistencePlugin · 恢复后升级写回 / 配额单次序列化', (
       }),
     )
     expect(store.getState().theme).toBe('dark')
-    expect(writes()).toHaveLength(0)
+    // 安装完成后立即补写升级信封（不再等恢复自身的通知）
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(map.get('k') as string)).toEqual({ $tallyV: 2, $tallyD: { count: 5, theme: 'dark' } })
 
     return Promise.resolve().then(() => {
-      // 升级待办时恢复通知不再被吸收：微任务通知直接触发一次升级写回
+      // 恢复自身的延迟通知到达时 lastSaved 已一致：不产生重复写入
       expect(writes()).toHaveLength(1)
-      expect(JSON.parse(map.get('k') as string)).toEqual({ $tallyV: 2, $tallyD: { count: 5, theme: 'dark' } })
       store.destroy()
       expect(writes()).toHaveLength(1)
     })
+  })
+
+  it('迁移待升级 + 默认同步通知：安装后立即完成升级写回', () => {
+    const { backend, map, writes } = memoryBackend({
+      k: JSON.stringify({ $tallyV: 1, $tallyD: { count: 5 } }),
+    })
+    const store = createStore({ name: 'sync-upgrade', state: () => ({ count: 0, theme: 'light' }) })
+    store.use(
+      persistencePluginWithFilter({
+        storage: backend,
+        key: 'k',
+        schemaVersion: 2,
+        migrations: { 2: (data: Record<string, unknown>) => ({ ...data, theme: 'dark' }) },
+      }),
+    )
+    expect(store.getState().theme).toBe('dark')
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(map.get('k') as string)).toEqual({ $tallyV: 2, $tallyD: { count: 5, theme: 'dark' } })
+    store.destroy()
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('裸数据补信封：同步模式安装后立即写回带版本信封', () => {
+    const { backend, map, writes } = memoryBackend({ k: JSON.stringify({ count: 5 }) })
+    const store = makeStore()
+    store.use(persistencePluginWithFilter({ storage: backend, key: 'k', schemaVersion: 1 }))
+    expect(writes()).toHaveLength(1)
+    expect(JSON.parse(map.get('k') as string)).toEqual({ $tallyV: 1, $tallyD: { count: 5, user: { name: '' } } })
+    store.destroy()
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('升级写回失败经 onError(persistence) 上报且安装不抛', () => {
+    const map = new Map<string, string>([['k', JSON.stringify({ $tallyV: 1, $tallyD: { count: 5 } })]])
+    const backend: StorageBackend = {
+      getItem: (key) => (map.has(key) ? (map.get(key) as string) : null),
+      setItem: () => {
+        throw new Error('quota exceeded')
+      },
+      removeItem: () => undefined,
+    }
+    const store = makeStore()
+    const errors = trackErrors(store)
+    expect(() =>
+      store.use(
+        persistencePluginWithFilter({
+          storage: backend,
+          key: 'k',
+          schemaVersion: 2,
+          migrations: { 2: (data: Record<string, unknown>) => ({ ...data }) },
+        }),
+      ),
+    ).not.toThrow()
+    expect(errors.some((event) => event.source === 'persistence' && (event.error as Error).message.includes('quota exceeded'))).toBe(true)
+    store.destroy()
   })
 })
 

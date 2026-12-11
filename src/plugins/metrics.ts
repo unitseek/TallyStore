@@ -278,7 +278,9 @@ const createMetricsPlugin = (options: MetricsPluginOptions = {}): Plugin & { col
         }),
       )
 
-      // collector 挂在共享的插件对象上：指向最近一次 install 的 Store（计数器本身按 Store 隔离）
+      // collector 挂在本插件对象上：指向最近一次 install 的 Store（计数器本身按 Store 隔离）。
+      // 工厂形态即 metricsPlugin(options) 的返回值；裸安装 store.use(metricsPlugin) 创建的内部插件对象
+      // 对外不可见，metricsPlugin.collector 恒为 undefined（该形态在类型上也不暴露 collector）。
       plugin.collector = {
         snapshot: () => ({ ...counters, subscriptions: store.getSubscriptionCount() }),
       }

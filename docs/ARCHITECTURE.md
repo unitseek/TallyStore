@@ -59,6 +59,17 @@ src/
     errors/       TallyStoreError 与 ErrorCode
     utils/        深拷贝、合并、判定等库内私有工具
   integrations/   小程序宿主绑定与生命周期清理
+    connect.ts         宿主绑定 / 解绑骨架（Page / Component / App 共用）
+    with-store.ts      withPageStore / withComponentStore 生命周期包装
+    with-app-store.ts  withAppStore
+    visibility.ts      前后台可见性策略
+    mapping.ts         映射解析与声明期校验
+    host-config.ts     宿主配置浅拷贝（保留原型）与成员写入
+    serializable-guard.ts  映射值可序列化守卫
+    mapper.ts          映射更新器（基线比对、脏键过滤、合并订阅与回滚）
+    writer.ts          宿主写入调度（微任务合并、有界重试）
+    payload-guard.ts   setData 载荷预算守卫
+    actions.ts         映射 action 绑定与解绑还原
   plugins.ts      内置插件聚合入口（只转发）
   plugins/        持久化、微信同步存储后端、日志与指标实现（同时是子路径入口）
   types/          纯类型契约：store、插件、集成

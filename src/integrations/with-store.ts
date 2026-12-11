@@ -12,17 +12,10 @@ import type {
   WithPageThis,
   WithComponentThis,
 } from '../types/plugin.js'
-import {
-  assertConnectOptions,
-  canOwnKey,
-  COMPONENT_RESERVED_ACTIONS,
-  copyConfigPreservingPrototype,
-  defineOwnValue,
-  type ErrorReportingStore,
-  HOST_RESERVED_ACTIONS,
-  validateMappingDeclarations,
-  assertStore,
-} from './utils.js'
+import { assertConnectOptions, validateMappingDeclarations, assertStore } from './mapping.js'
+import type { ErrorReportingStore } from './mapping.js'
+import { canOwnKey, copyConfigPreservingPrototype, defineOwnValue } from './host-config.js'
+import { COMPONENT_RESERVED_ACTIONS, HOST_RESERVED_ACTIONS } from './actions.js'
 import { connectHost, disconnectHost } from './connect.js'
 import { wrapVisibilityLifecycles } from './visibility.js'
 import { isProduction } from '../core/store/utils.js'

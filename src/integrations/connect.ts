@@ -2,19 +2,12 @@
 
 import type { Store, State, Actions, Getters } from '../types/store.js'
 import type { ConnectOptions } from '../types/plugin.js'
-import {
-  validateMappingDeclarations,
-  createStoreSubscriber,
-  bindMapperPair,
-  subscribeMappers,
-  bindActions,
-  cleanupBindings,
-  bindWithRollback,
-  createUpdatesWriter,
-  createPayloadGuard,
-  DEFAULT_MAX_PAYLOAD_BYTES,
-  type Mappings,
-} from './utils.js'
+import { validateMappingDeclarations } from './mapping.js'
+import type { Mappings } from './mapping.js'
+import { createStoreSubscriber, bindMapperPair, subscribeMappers, bindWithRollback } from './mapper.js'
+import { bindActions, cleanupBindings } from './actions.js'
+import { createUpdatesWriter } from './writer.js'
+import { createPayloadGuard, DEFAULT_MAX_PAYLOAD_BYTES } from './payload-guard.js'
 import { isProduction } from '../core/store/utils.js'
 import { TallyStoreError, ErrorCode } from '../core/errors/TallyStoreError.js'
 import { createBackgroundGate } from './visibility.js'

@@ -1,23 +1,12 @@
 import { createStore } from '../../../src/index.js'
 import type { Store } from '../../../src/types/store.js'
-import {
-  parseMapping,
-  resolveMappings,
-  copyOwnEntries,
-  createStoreSubscriber,
-  createMapper,
-  bindMapperPair,
-  subscribeMappers,
-  bindActions,
-  cleanupBindings,
-  bindWithRollback,
-  createUpdatesWriter,
-  createPayloadGuard,
-  copyConfigPreservingPrototype,
-  HOST_RESERVED_ACTIONS,
-  COMPONENT_RESERVED_ACTIONS,
-  unserializableKind,
-} from '../../../src/integrations/utils.js'
+import { parseMapping, resolveMappings } from '../../../src/integrations/mapping.js'
+import { copyOwnEntries, copyConfigPreservingPrototype } from '../../../src/integrations/host-config.js'
+import { createStoreSubscriber, createMapper, bindMapperPair, subscribeMappers, bindWithRollback } from '../../../src/integrations/mapper.js'
+import { bindActions, cleanupBindings, HOST_RESERVED_ACTIONS, COMPONENT_RESERVED_ACTIONS } from '../../../src/integrations/actions.js'
+import { createUpdatesWriter } from '../../../src/integrations/writer.js'
+import { createPayloadGuard } from '../../../src/integrations/payload-guard.js'
+import { unserializableKind } from '../../../src/integrations/serializable-guard.js'
 
 /** 推进多个微任务：异步写入失败会自动重试（最多 3 次），需连续推进才能到达成功/耗尽 */
 async function flushMicrotasks(times = 8): Promise<void> {
@@ -557,7 +546,8 @@ describe('生产模式：bindActions 告警静默', () => {
     jest.resetModules()
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const utils = await import('../../../src/integrations/utils.js')
+      const utils = await import('../../../src/integrations/actions.js')
+      const mapperModule = await import('../../../src/integrations/mapper.js')
       const dispatch = jest.fn()
       const emit = jest.fn()
       const store = { hooks: { emit }, dispatch } as unknown as Store
@@ -582,7 +572,7 @@ describe('生产模式：bindActions 告警静默', () => {
       ])
       expect(warn).not.toHaveBeenCalled()
       expect(() =>
-        utils.bindWithRollback('prodHost', [], () => {
+        mapperModule.bindWithRollback('prodHost', [], () => {
           throw new Error('bind boom')
         }),
       ).toThrow('bind boom')
@@ -604,7 +594,7 @@ describe('生产模式：映射值不可序列化降级上报', () => {
     process.env.NODE_ENV = 'production'
     jest.resetModules()
     try {
-      const utils = await import('../../../src/integrations/utils.js')
+      const utils = await import('../../../src/integrations/serializable-guard.js')
       const report = jest.fn()
       expect(() => utils.assertMappedValueSerializable('prod-store', 'handler', 'mapGetters', () => 1, report)).not.toThrow()
       expect(report).toHaveBeenCalledTimes(1)

@@ -22,7 +22,7 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 221,
+      "line": 214,
       "metric": "branches",
       "kind": "defensive",
       "reason": "clearFailedBinding 的 hostBindings 空槽清理：失败绑定在回滚前必已登记条目，byStore===undefined 分支仅在调用顺序变化时出现（防御性）",
@@ -30,7 +30,7 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 223,
+      "line": 216,
       "metric": "branches",
       "kind": "defensive",
       "reason": "同上：byStore 删空后清理宿主条目的分支，正常路径由解绑主流程处理，此处兜底",
@@ -38,7 +38,7 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 302,
+      "line": 295,
       "metric": "branches",
       "kind": "unreachable",
       "reason": "同步泄漏告警中 countAfter<0「不可读」文案：进入该分支前已因 countBefore<=0 提前 return，countAfter=-1 时 countBefore 同为 -1，不可达",
@@ -46,7 +46,7 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 313,
+      "line": 306,
       "metric": "statements",
       "kind": "defensive",
       "reason": "延迟复核回调的 reported 重入守卫：同步告警路径已 return、不会再调度复核，守卫仅防未来调度顺序变化",
@@ -54,7 +54,7 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 313,
+      "line": 306,
       "metric": "branches",
       "kind": "defensive",
       "reason": "同上：reported=true 时提前 return 的防御性分支",
@@ -78,7 +78,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 95,
+      "line": 88,
       "metric": "branches",
       "kind": "defensive",
       "reason": "生命周期清理失败的生产分支（!isProduction() 为 false）：单测进程恒为开发环境，生产分支由生产模式冒烟覆盖同类口径",
@@ -86,7 +86,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 99,
+      "line": 92,
       "metric": "branches",
       "kind": "defensive",
       "reason": "清理错误非 Error 实例的归一化分支（error instanceof Error 为 false）：现有用例只抛 Error，防御性",
@@ -94,7 +94,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 215,
+      "line": 208,
       "metric": "branches",
       "kind": "defensive",
       "reason": "保留 action 名冲突告警的生产分支（!isProduction() 为 false），单测进程不可达",
@@ -102,31 +102,23 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 402,
+      "line": 395,
       "metric": "branches",
       "kind": "defensive",
       "reason": "实例成员不可重定义告警的生产分支（!isProduction() 为 false），单测进程不可达",
       "owner": "fix-integrations"
     },
     {
-      "file": "src/integrations/utils.ts",
-      "line": 9,
-      "metric": "functions",
-      "kind": "defensive",
-      "reason": "estimateJsonBytes 的再导出绑定（export { estimateJsonBytes }）：无可执行函数体，Istanbul 记为未调用函数的统计口径噪声",
-      "owner": "fix-core"
-    },
-    {
-      "file": "src/integrations/utils.ts",
-      "line": 643,
+      "file": "src/integrations/writer.ts",
+      "line": 55,
       "metric": "branches",
       "kind": "defensive",
       "reason": "微任务调度回调中 batch===undefined 的僵尸守卫：pending 被 flushNow 清除与 generation 递增同源，token 检查已拦截陈旧调度，分支不可达",
       "owner": "fix-integrations"
     },
     {
-      "file": "src/integrations/utils.ts",
-      "line": 644,
+      "file": "src/integrations/writer.ts",
+      "line": 56,
       "metric": "statements",
       "kind": "defensive",
       "reason": "同上：batch 为空时提前 return",

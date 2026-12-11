@@ -102,17 +102,16 @@ node node_modules/@unitseek/tallystore/scripts/check-package-boundary.mjs <小�
 
 ## 分包与未迁移页面示例
 
-仓库的 [examples/miniprogram](../examples/miniprogram) 提供可直接运行的共存示例（`pnpm run build`
+仓库的 [examples/miniprogram](../examples/miniprogram) 提供可直接运行的共存示例（示例目录
+`npm install --install-links` 后用微信开发者工具「构建 npm」打开）：
 
-- `scripts/sync-lib.mjs` 后用开发者工具打开）：
-
-* `app.json` 声明真实分包：`subPackages: [{ "root": "packageA", "pages": ["pages/cart/cart"] }]`；
-* 分包页面 [packageA/pages/cart/cart.js](../examples/miniprogram/packageA/pages/cart/cart.js)
+- `app.json` 声明真实分包：`subPackages: [{ "root": "packageA", "pages": ["pages/cart/cart"] }]`；
+- 分包页面 [packageA/pages/cart/cart.js](../examples/miniprogram/packageA/pages/cart/cart.js)
   只通过 `getApp().globalData.store` 取主包 Store，并做 `mapState` / `mapActions`；
   **不创建、不复制 Store 实例**，`require('@unitseek/tallystore')` 解析到主包根 `miniprogram_npm`；
-* 未迁移页面 [pages/legacy/legacy.js](../examples/miniprogram/pages/legacy/legacy.js)
+- 未迁移页面 [pages/legacy/legacy.js](../examples/miniprogram/pages/legacy/legacy.js)
   保留迁移前的 `globalData` 读写，行为不变，且与 Store 状态互不影响（长期共存）；
-* 自动化验证：
+- 自动化验证：
   - `node scripts/check-package-boundary.mjs examples/miniprogram`：主包不得引用分包，正向依赖合法；
   - `pnpm run e2e`：host-smoke 会加载上述真实 `app.json` / 页面配置，断言分包页读主包 Store、
     action 生效、未迁移页 `globalData` 路径不变。

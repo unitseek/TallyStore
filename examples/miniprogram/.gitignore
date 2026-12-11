@@ -1,4 +1,5 @@
-# 由 scripts/sync-lib.mjs 从仓库根 dist-weapp 复制，已内置提交；改库后重跑并提交
-node_modules/
 # 开发者工具本地私有配置
 project.private.config.json
+# npm 依赖与微信开发者工具「构建 npm」的生成物（不入库；见 README「跑起来」）
+node_modules/
+miniprogram_npm/

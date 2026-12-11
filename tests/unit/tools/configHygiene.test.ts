@@ -11,8 +11,6 @@ const GATES: Array<[string, string]> = [
   ['pnpm run typecheck:tests', 'pnpm run typecheck:tests'],
   ['pnpm run format:check', 'pnpm run format:check'],
   ['pnpm run build', 'pnpm run build'],
-  ['pnpm run examples:sync', 'pnpm run examples:sync'],
-  ['git diff --exit-code', 'git diff --exit-code'],
   ['check-docs-version.mjs', 'check-docs-version.mjs'],
   ['check-docs-examples.mjs', 'check-docs-examples.mjs'],
   ['pnpm run size:gate', 'pnpm run size:gate'],
@@ -102,6 +100,17 @@ describe('仓库配置卫生（low backlog 批）', () => {
       .filter((line) => line !== '' && !line.startsWith('#'))
     expect(lines).toContain('.superpowers/')
   })
+  it('示例工程：miniprogram_npm 改由开发者工具「构建 npm」生成（不入库，依赖声明在示例 package.json）', () => {
+    const lines = read('examples/miniprogram/.gitignore')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'))
+    expect(lines).toContain('miniprogram_npm/')
+    expect(lines).toContain('node_modules/')
+    const demo = JSON.parse(read('examples/miniprogram/package.json')) as { dependencies: Record<string, string> }
+    expect(demo.dependencies['@unitseek/tallystore']).toBeTruthy()
+  })
+
   it('体积门禁：硬预算 128KB，基线保有至少 4KB 余量', () => {
     const budgetKb = Number((read('scripts/size.mjs').match(/const RAW_BUDGET_BYTES = (\d+) \* 1024/) ?? [])[1])
     expect(budgetKb).toBe(128)

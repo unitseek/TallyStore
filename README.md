@@ -147,14 +147,15 @@ store.use(
 [`examples/miniprogram`](./examples/miniprogram) 是可直接用微信开发者工具打开的原生 demo：
 全局 store + App / Page / Component 三类集成 + 持久化 / 日志 / 指标插件。
 
-示例已内置预构建的 `miniprogram_npm`，**导入即可运行**；修改库源码后才需要重新生成：
+`miniprogram_npm` 由微信开发者工具生成（不入库）。首次使用先安装 demo 依赖，再用「工具 → 构建 npm」：
 
 ```bash
-pnpm run build # 产出 dist-weapp/
-pnpm run examples:sync # 把 dist-weapp 同步进 demo 的 miniprogram_npm（需提交）
+cd examples/miniprogram && npm install --install-links # 安装 file:../.. 依赖
 pnpm run e2e # 宿主模拟 e2e（不依赖开发者工具，CI 运行）
 pnpm run e2e:devtools # 可选：需要 miniprogram-automator 与开发者工具 CLI
 ```
+
+修改库源码后重新 `pnpm run build` 并重新安装/构建；详见 [示例 README](./examples/miniprogram/README.md)。
 
 ## 质量
 

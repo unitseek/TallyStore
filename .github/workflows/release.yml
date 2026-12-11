@@ -73,11 +73,6 @@ jobs:
         run: pnpm run build
 
 
-      - name: Example prebuilt npm package in sync
-        run: |
-          pnpm run examples:sync
-          git diff --exit-code -- examples/miniprogram/miniprogram_npm
-          test -z "$(git status --porcelain -- examples/miniprogram/miniprogram_npm)"
       - name: Docs/version consistency
         run: |
           node scripts/check-docs-version.mjs

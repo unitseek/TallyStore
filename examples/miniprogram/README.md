@@ -24,9 +24,9 @@ examples/miniprogram/
 ├── pages/legacy/                                  # 未迁移页面：直接读写 globalData（与 Store 共存演示）
 ├── packageA/pages/cart/                           # 分包页面：经 globalData.store 复用主包 Store
 ├── components/counter/                            # 组件集成
-├── scripts/sync-lib.mjs                           # 把仓库根 dist-weapp 同步成 miniprogram_npm 包
+├── package.json                                   # demo 依赖声明（file:../..；「构建 npm」的输入）
 ├── e2e/                                           # host-smoke（CI，含分包/未迁移页面冒烟）+ automator（可选）
-└── miniprogram_npm/                               # 预构建产物，改库后 sync 并提交
+└── node_modules/ miniprogram_npm/                 # npm install + 工具「构建 npm」生成（不入库）
 ```
 
 ## 聚合注册（defineStores）
@@ -123,37 +123,40 @@ node examples/miniprogram/e2e/host-smoke.mjs
 
 ## 跑起来
 
-项目已内置预构建的 `miniprogram_npm`（与当前 `dist-weapp` 一致），无需先执行构建命令：
+本 demo 依赖 `@unitseek/tallystore`（`file:../..`）；`miniprogram_npm/` 是微信开发者工具
+「构建 npm」的生成物，**不入库**。首次使用：
 
-1. 打开微信开发者工具 → 导入项目 → 选择本目录 `examples/miniprogram`（AppID 用测试号
-   `touristappid` 即可）；
-2. 点「编译」。首页会显示 `count` / `doubled`，以及「进入页面时恢复的 count」；页面 `onLoad`
-   会自动 +1 一次；
+```bash
+cd examples/miniprogram
+npm install --install-links # file:../.. 以复制方式安装（开发者工具不跟随软链）
+```
+
+然后在微信开发者工具里：导入项目 → 选择本目录 `examples/miniprogram`（AppID 用测试号
+`touristappid` 即可）→ 菜单「工具 → 构建 npm」→ 点「编译」。首页会显示 `count` /
+`doubled`，以及「进入页面时恢复的 count」；页面 `onLoad` 会自动 +1 一次：
+
 3. 点 **+1 / -1**：页面与下方组件里的数字同步变化（同一份 store）；
 4. 等 100ms 以上（防抖窗口），点开发者工具的「编译」（相当于冷启动）：
    - `count` 从持久化里恢复，「进入页面时恢复的 count」显示的就是恢复值；
    - 随后 `onLoad` 再 +1，所以当前值 = 恢复值 + 1。
 
-### 修改源码后重新生成
+### 修改库源码后重新生成
 
-修改仓库 `src/` 后，示例内置的 `miniprogram_npm` 不会自动更新；执行：
+示例使用 `node_modules/@unitseek/tallystore`（复制安装）里的库；修改仓库 `src/` 后执行：
 
 ```bash
 pnpm run build
-pnpm run examples:sync
+cd examples/miniprogram && npm install --install-links
 ```
 
-然后把 `examples/miniprogram/miniprogram_npm` 的变更一并提交。CI 会重新 sync 并校验它
-与 `dist-weapp` 一致，防止预构建产物漂移。
+再在开发者工具里重新「工具 → 构建 npm」。`node_modules/` 与 `miniprogram_npm/` 都是生成物，
+不入库；CI 不再校验它们，示例导入与 `package.json` exports 的一致性由 `check-docs-examples` 校验。
 
-### 不点「构建 npm」
+### 关于「构建 npm」
 
-本项目**不用**「工具 → 构建 npm」：`sync-lib.mjs` 已按微信的运行时目录规则，把
-`dist-weapp/` 整目录放进 `miniprogram_npm/@unitseek/tallystore/`，因此
-`require('@unitseek/tallystore')` 与 `require('@unitseek/tallystore/plugins')` 可直接解析。
-
-如果误点了「构建 npm」：`miniprogram_npm/` 可能被重算/清空，重新执行 `pnpm run build` + `pnpm run examples:sync` 即可。
-另外**改了仓库 `src/` 之后**必须重新构建并同步，demo 才会用到新代码。
+开发者工具读取 `node_modules/@unitseek/tallystore` 的 `miniprogram` 字段（`dist-weapp`），把整目录
+拷进 `miniprogram_npm/`，因此 `require('@unitseek/tallystore')` 与
+`require('@unitseek/tallystore/plugins')` 可直接解析。删掉 `miniprogram_npm/` 后重新「构建 npm」即可恢复。
 
 ## 验证
 
@@ -171,8 +174,8 @@ node examples/miniprogram/e2e/host-smoke.mjs
 
 ## 常见问题
 
-- **报错 `module '@unitseek/tallystore' is not defined` / 找不到包**：没跑 `pnpm run build` 或没跑
-  `sync-lib.mjs`，或者点了「构建 npm」。按「跑起来」重跑即可。
+- **报错 `module '@unitseek/tallystore' is not defined` / 找不到包**：没在示例目录跑
+  `npm install --install-links`，或没执行「工具 → 构建 npm」。按「跑起来」重跑即可。
 - **组件 `detached` 不退订**：生命周期必须写在 `lifetimes` 里（基础库 ≥ 3.15.0）；demo 的
   `components/counter` 是正确写法。
 - **持久化没恢复**：`debounce: 100` 意味着改完状态要等 100ms 才落盘；另外开发者工具模拟器也使用

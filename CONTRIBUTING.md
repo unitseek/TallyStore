@@ -20,7 +20,6 @@ pnpm test # jest 单元/行为测试
 pnpm run test:coverage # 带覆盖率（阈值见 jest.config.js）
 pnpm run test:ci # CI 用：--ci --coverage --maxWorkers=2
 pnpm run build # 产出 dist-weapp/ 与 types/
-pnpm run examples:sync # 把 dist-weapp 同步进 demo 的 miniprogram_npm
 pnpm run e2e # 宿主模拟 e2e（CI 运行）
 pnpm run e2e:devtools # 可选：开发者工具 / 真机 e2e（缺依赖时 SKIP）
 pnpm run bench # 性能基准（全部 suite；不进 CI）
@@ -48,9 +47,9 @@ pnpm run format:check # prettier --check
 
 ## 示例与 e2e
 
-- `examples/miniprogram/`：原生小程序 demo，已内置预构建 `miniprogram_npm`，可直接用微信开发者工具打开。
-  修改 `src/` 后执行 `pnpm run build && pnpm run examples:sync` 并提交预构建产物；不要点「构建 npm」——
-  它可能重算 `miniprogram_npm`，重跑 sync 即可恢复。
+- `examples/miniprogram/`：原生小程序 demo。依赖 `@unitseek/tallystore`（`file:../..`），首次使用在
+  示例目录执行 `npm install --install-links`，再用微信开发者工具「构建 npm」生成 `miniprogram_npm`
+  （生成物不入库）。修改 `src/` 后重新 `pnpm run build` + 重新安装/构建即可。
 - `pnpm run e2e`：宿主模拟 e2e。Node 加载 `dist-weapp`、伪造 `wx` 与 App/Page/Component
   生命周期，覆盖映射、action、退订与持久化往返；不依赖开发者工具，CI 必跑。
 - `pnpm run e2e:devtools`：真实开发者工具 / 真机 e2e，需要 `miniprogram-automator` 与

@@ -1,0 +1,9 @@
+{
+  "name": "tallystore-miniprogram-demo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "TallyStore 原生小程序 demo：依赖 @unitseek/tallystore，由微信开发者工具「构建 npm」生成 miniprogram_npm",
+  "dependencies": {
+    "@unitseek/tallystore": "file:../.."
+  }
+}

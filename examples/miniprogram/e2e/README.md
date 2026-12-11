@@ -41,7 +41,7 @@ CI 建议只跑这一条（不依赖图形界面的开发者工具）。
 2. 已安装 `miniprogram-automator`（仓库根 `pnpm add -D miniprogram-automator`，或全局安装）；
 3. 能定位到开发者工具 CLI：设置环境变量 `MINIPROGRAM_CLI_PATH`，或让它落在脚本内置的常见安装
    路径上；
-4. 已跑过 `node examples/miniprogram/scripts/sync-lib.mjs`。
+4. 已在示例目录执行 `npm install --install-links` 并完成「工具 → 构建 npm」（automator 打开真实工程）。
 
 ```bash
 MINIPROGRAM_CLI_PATH="<开发者工具安装目录>/cli.bat" node examples/miniprogram/e2e/automator.mjs

@@ -46,13 +46,6 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      # 示例内置 miniprogram_npm 必须与当前 dist-weapp 一致；漂移会阻断
-      - name: Example prebuilt npm package in sync
-        run: |
-          pnpm run examples:sync
-          git diff --exit-code -- examples/miniprogram/miniprogram_npm
-          test -z "$(git status --porcelain -- examples/miniprogram/miniprogram_npm)"
-
       #：版本化文档 + 示例一致性（依赖 build 产物校验 dist 入口与 exports 对应关系）
       - name: Docs/examples consistency
         run: |

@@ -41,7 +41,7 @@
 - [ ] 真机冒烟记录（iOS / Android / 开发者工具 × WebView / Skyline）
 ```
 
-`prepublishOnly` 已串联 `format:check → typecheck → typecheck:tests → build → test:ci → e2e → smoke:dual-renderer → coverage:manifest → check:publish → check:boundary → size:gate → check:repro → api:report --check → check:privacy → release:metadata`（build 在 test:ci 之前，保证新克隆上的 contract 测试不因缺 `dist-weapp` 而跳过；release:metadata 在发布入口强制校验版本号/CHANGELOG 标题/Release Notes 四要素）；发布账号启用 **2FA**。
+`prepublishOnly` 已串联 `format:check → typecheck → typecheck:tests → build → check-docs-version → check-docs-examples → size:gate → test:ci → coverage:manifest → e2e → smoke:dual-renderer → check:publish → check:boundary:fixture → check:boundary → check:privacy → audit → check:repro → api:report --check → sbom → release:metadata`（build 在 test:ci 之前，保证新克隆上的 contract 测试不因缺 `dist-weapp` 而跳过；release:metadata 在发布入口强制校验版本号/CHANGELOG 标题/Release Notes 四要素）；发布账号启用 **2FA**。
 SBOM（`pnpm run sbom`）、核心覆盖率清单（`pnpm run coverage:manifest` → `coverage/core-manifest.json`，记录核心模块四维覆盖率、缺口例外与 owner）与体积/性能数据随 release 归档（CI artifact `quality-coverage-manifest` 或附于 release notes）。
 双渲染器冒烟（ 验收 5）：CI 执行 `pnpm run smoke:dual-renderer` 生成 Node 宿主模拟证据 `coverage/dual-renderer-smoke.json`（WebView/Skyline 分组断言）；**真实 DevTools/真机记录必须由发布负责人按 [docs/quality/dual-renderer-smoke.md](./quality/dual-renderer-smoke.md) 的四组表格补录**，属 G3 发布前人工门禁。
 
@@ -84,7 +84,7 @@ OIDC provenance，发布说明需记录「无 provenance（本地发布）」以
    确认 `npm view` 可见后 publish draft GitHub Release；
 7. 如走本地手工发布：`npm publish`（`prepublishOnly` 自动再跑核心门禁；2FA 确认）→
    打 tag `vX.Y.Z` → 用同一份 Release Notes 创建 GitHub Release 并附 `.release/` artifact；
-8. 同步示例（`examples:sync`）与文档版本入口。
+8. 更新文档版本入口（`docs/versions/`）；示例工程不需要提交产物（`miniprogram_npm` 由开发者工具生成）。
 
 ## 回滚
 

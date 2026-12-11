@@ -23,8 +23,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
   fixture 缺失都失败）。
 - 产物可达性门禁：`build-weapp` 写出产物后从发布入口沿 `require` 做可达性检查，存在入口不可达的模块
   即构建失败（`scripts/lib/dist-graph.mjs`）。
-- `prepublishOnly` 补齐 CI 的门禁集合：`examples:sync` + 镜像 diff、`check-docs-version` /
-  `check-docs-examples`、`check:boundary:fixture`、`pnpm audit --audit-level high`、`sbom`。
+- `prepublishOnly` 补齐 CI 的门禁集合：`check-docs-version` / `check-docs-examples`、
+  `check:boundary:fixture`、`pnpm audit --audit-level high`、`sbom`。
 - 门禁脚本自身的用例：coverage-manifest、dual-renderer smoke、docs-lint、sync-wiki、模块文档守卫、
   分包边界包装脚本与产物可达性（`tests/unit/tools/`）。
 
@@ -45,6 +45,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - `sync-wiki`：0 个公开页面时 exit 1（`--allow-empty` 显式放行），不再把空镜像推上 wiki。
 - 集成层内部模块按职责拆分（`mapping` / `mapper` / `host` / `delivery`），删除
   `src/integrations/utils.ts` 与死 barrel `src/core/store/index.ts`；纯类型模块 `types.ts` 不再产出运行时文件。
+- 示例工程不再提交预构建的 `miniprogram_npm`：改由微信开发者工具「构建 npm」从 `node_modules`
+  生成（新增 `examples/miniprogram/package.json`；删除手工同步脚本与 `examples:sync` / 镜像漂移门禁）。
 - 体积门禁硬预算 120KB → 128KB（三批修复后余量不足 1KB）：基线 raw 121,792B 不变，余量恢复
   到约 9.1KB；`scripts/size-baseline.json` 的增长容差说明同步改为「两项同时超出才阻断」。
 

@@ -2,7 +2,7 @@
  * examples/miniprogram 脚本纯守卫的单元测试。
  *
  * helper 是 .mjs 原生 ESM：jest 运行时默认不允许 require(ESM)，这里用子进程 node 加载，
- * 避免把 side-effect 型入口脚本（automator.mjs / sync-lib.mjs）整体 import 进来。
+ * 避免把 side-effect 型入口脚本（automator.mjs）整体 import 进来。
  */
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -28,10 +28,6 @@ function runGuard(relativePath: string, fnName: string, args: unknown[]): unknow
 
 function shouldSkip(error: unknown): boolean {
   return runGuard('examples/miniprogram/e2e/automator-detection.mjs', 'shouldSkipMissingAutomator', [error]) as boolean
-}
-
-function insideNpmRoot(npmRoot: string, target: string): boolean {
-  return runGuard('examples/miniprogram/scripts/syncPathGuard.mjs', 'isStrictlyInsideDirectory', [npmRoot, target]) as boolean
 }
 
 describe('automator-detection · 缺失包判定', () => {
@@ -63,20 +59,5 @@ describe('automator-detection · 缺失包判定', () => {
     expect(shouldSkip({ name: 'SyntaxError', message: 'unexpected token' })).toBe(false)
     expect(shouldSkip(null)).toBe(false)
     expect(shouldSkip('boom')).toBe(false)
-  })
-})
-
-describe('syncPathGuard · 目标路径必须严格位于 miniprogram_npm 下', () => {
-  const npmRoot = path.join(process.cwd(), 'examples/miniprogram/miniprogram_npm')
-
-  it('等于 npmRoot 时不通过（去掉 fail-open 短路）', () => {
-    expect(insideNpmRoot(npmRoot, npmRoot)).toBe(false)
-  })
-
-  it('子目录通过，兄弟目录前缀与越界路径不通过', () => {
-    expect(insideNpmRoot(npmRoot, path.join(npmRoot, '@unitseek/tallystore'))).toBe(true)
-    expect(insideNpmRoot(npmRoot, npmRoot + '-evil/pkg')).toBe(false)
-    expect(insideNpmRoot(npmRoot, path.join(npmRoot, '../outside'))).toBe(false)
-    expect(insideNpmRoot(npmRoot, path.dirname(npmRoot))).toBe(false)
   })
 })

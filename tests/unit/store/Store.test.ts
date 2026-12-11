@@ -1174,3 +1174,43 @@ describe('destroy 后的 action 写入', () => {
     }
   })
 })
+
+describe('错误上报不带原始实参与敏感值', () => {
+  it('ACTION_EXECUTION_ERROR 的 context 不携带原始实参', () => {
+    const store = createStore({
+      name: 'm6',
+      state: () => ({ n: 0 }),
+      actions: {
+        login(_credentials: { password: string }) {
+          throw new Error('boom')
+        },
+      },
+    })
+    let caught: unknown
+    try {
+      store.dispatch('login', { password: 'hunter2' })
+    } catch (error) {
+      caught = error
+    }
+    expect(caught).toBeInstanceOf(TallyStoreError)
+    expect((caught as TallyStoreError).code).toBe('ACTION_EXECUTION_ERROR')
+    expect((caught as TallyStoreError).context).toEqual({ storeName: 'm6', actionName: 'login', argsCount: 1 })
+    expect(JSON.stringify(caught)).not.toContain('hunter2')
+    expect((caught as TallyStoreError).cause).toBeInstanceOf(Error)
+    store.destroy()
+  })
+
+  it('敏感键的非法直写错误消息不回显原值；非敏感键保持原样', () => {
+    const store = createStore({ name: 'm6b', state: () => ({ password: '', nickname: '', list: [{ accessToken: 'tk' }] }) })
+    expect(() => {
+      store.state.password = 'hunter2'
+    }).toThrow(/Attempted value: \*\*\*/)
+    expect(() => {
+      store.state.nickname = 'bob'
+    }).toThrow(/Attempted value: "bob"/)
+    expect(() => {
+      store.state.list[0].accessToken = 'abcdef1234567890'
+    }).toThrow(/Attempted value: abc\*\*\*7890/)
+    store.destroy()
+  })
+})

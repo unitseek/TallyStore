@@ -1,6 +1,7 @@
 /** Store 内部工具函数 */
 
 import { deepCloneState, isIndexKey, ownEnumerableKeys } from '../utils/clone.js'
+import { isSensitiveKey, maskSensitiveValue } from '../security/sensitiveKeys.js'
 
 /** 缓存的生产环境检测结果 */
 let cachedProductionState: boolean | undefined
@@ -153,7 +154,13 @@ export function createMutationErrorMessage(path: string, value: unknown, operati
     }
   }
   // JSON 与 String 回退两条路径统一截断：toString 返回巨大字符串也不得把错误消息撑爆
-  const serialized = raw.length > MAX_SERIALIZED_LENGTH ? raw.slice(0, MAX_SERIALIZED_LENGTH) + '…' : raw
+  // 敏感键的非法直写不得把原值带进错误消息（消息会进 console / onError 上报）：按键名脱敏
+  const segment =
+    path
+      .split(/[.\[\]]/)
+      .filter(Boolean)
+      .pop() ?? ''
+  const serialized = isSensitiveKey(segment) ? maskSensitiveValue(value) : raw.length > MAX_SERIALIZED_LENGTH ? raw.slice(0, MAX_SERIALIZED_LENGTH) + '…' : raw
   return (
     '[TallyStore] Direct mutation of state "' +
     path +

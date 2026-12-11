@@ -231,7 +231,8 @@ describe('ActionManager 执行与错误', () => {
       expect((error as TallyStoreError).code).toBe('ACTION_EXECUTION_ERROR')
       expect((error as TallyStoreError).cause).toBeInstanceOf(Error)
       expect(((error as TallyStoreError).cause as Error).message).toBe('action boom')
-      expect((error as TallyStoreError).context).toEqual(expect.objectContaining({ storeName: 'manager-test', actionName: 'boom', args: [] }))
+      // context 只带标识类字段：实参不进错误上报（M-6），以 argsCount 代替
+      expect((error as TallyStoreError).context).toEqual({ storeName: 'manager-test', actionName: 'boom', argsCount: 0 })
     }
     expect(notifyListeners).toHaveBeenCalledTimes(1)
     expect(hooks.emit).toHaveBeenCalledWith('onError', expect.any(Error), 'dispatch')

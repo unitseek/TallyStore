@@ -19,6 +19,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - action 内 `this.state` 的等值写入（`Object.is` 相同）、删除不存在的键、`Map.set` 同键同值、
   `Set.add` 已存在成员不再被计为变更：`notify.onlyOnChange` 与脏键过滤不再被误触发。
 - destroy 之后在途异步 action 仍可用 `this.state` 静默写入的问题：现在与 `setState` 同口径抛错且不落地。
+- `ACTION_EXECUTION_ERROR` 的 `context` 不再携带 action 原始实参（改为 `argsCount`）；敏感键的非法直写
+  错误消息不再回显原值。
 
 ## [0.1.0] - 2026-10-28
 

@@ -176,7 +176,8 @@ export class ActionManager<S extends State = State, A extends Actions = Actions>
       const wrapped = new TallyStoreError(
         ErrorCode.ACTION_EXECUTION_ERROR,
         'Action "' + name + '" execution failed',
-        { storeName: this._storeName, actionName: name, args },
+        // context 只带标识类字段：实参可能含口令 / 令牌，不得进入错误上报（API.md / SECURITY.md 的承诺）
+        { storeName: this._storeName, actionName: name, argsCount: args.length },
         error,
       )
       // 包装产物视为 dispatch 层错误且已上报：外层嵌套不再重复包装/上报

@@ -18,6 +18,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - 订阅上限 `maxSubscribers` 只统计非 `pinned` 订阅；`pinned: true` 的订阅不占额度、永远不被驱逐
   （内置插件的订阅已声明 `pinned`）。
 - 文档化 `$reset()` 的已知限制：不可克隆对象与初始源共享同一实例，重置不会还原它们的修改。
+- 绑定期映射键取值失败（如 getter 在初始状态抛错）改为单键隔离：跳过该键、经 `onError('mapping')`
+  上报，不再让整页 / 整 App 的绑定回滚。
 
 ### Fixed
 

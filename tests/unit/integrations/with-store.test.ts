@@ -1367,3 +1367,63 @@ describe('withPageStore / withComponentStore · store 形参校验', () => {
     }
   })
 })
+
+describe('withPageStore · 绑定期 getter 抛错的单键隔离', () => {
+  it('初始状态 getter 抛错：onLoad 不抛、其余键照常下发、经 onError(mapping) 上报，恢复后下发', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({
+      name: 'm10',
+      state: () => ({ user: null as null | { name: string }, count: 0 }),
+      getters: { name: (state) => state.user!.name },
+    })
+    const errors: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      errors.push([error, source])
+    })
+    const { host, setDataCalls } = createHost()
+    const page = decoratePage(store as never, { mapState: ['count'], mapGetters: ['name'] }, { data: {}, onLoad() {} })
+    expect(() => page.onLoad.call(host as PageHost)).not.toThrow()
+    expect(setDataCalls).toEqual([{ count: 0 }])
+    expect(errors.some(([, source]) => source === 'mapping')).toBe(true)
+    expect(store.getSubscriptionCount()).toBe(1)
+
+    store.setState('user', { name: 'x' })
+    expect(setDataCalls[setDataCalls.length - 1]).toEqual({ name: 'x' })
+    page.onUnload.call(host as PageHost)
+    consoleError.mockRestore()
+    store.destroy()
+  })
+
+  it('生产模式：同样单键隔离且不打印 console.error', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      const { withPageStore: prod } = await import('../../../src/integrations/with-store.js')
+      const store = createProdStore({
+        name: 'm10-prod',
+        state: () => ({ user: null as null | { name: string }, count: 0 }),
+        getters: { name: (state) => state.user!.name },
+      })
+      const errors: Array<[unknown, string | undefined]> = []
+      store.hooks.on('onError', (error, source) => {
+        errors.push([error, source])
+      })
+      const page = (prod as unknown as (s: unknown, o?: unknown) => (c: object) => DecoratedPage)(store, { mapState: ['count'], mapGetters: ['name'] })({
+        data: {},
+        onLoad() {},
+      })
+      const { host, setDataCalls } = createHost()
+      expect(() => page.onLoad.call(host as PageHost)).not.toThrow()
+      expect(setDataCalls).toEqual([{ count: 0 }])
+      expect(errors.some(([, source]) => source === 'mapping')).toBe(true)
+      expect(consoleError).not.toHaveBeenCalled()
+      store.destroy()
+    } finally {
+      consoleError.mockRestore()
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

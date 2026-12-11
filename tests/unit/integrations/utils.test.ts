@@ -998,3 +998,37 @@ describe('copyConfigPreservingPrototype：原型保留与原型污染防护', ()
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
 })
+
+describe('createMapper · 基线取值抛错的单键隔离', () => {
+  it('基线取值抛错的键被跳过并上报，恢复后首次成功值必定下发', () => {
+    let fail = true
+    const getValue = (key: string): number => {
+      if (key === 'bad' && fail) throw new Error('boom')
+      return key === 'bad' ? 1 : 2
+    }
+    const setter = jest.fn()
+    const report = jest.fn()
+    const mapper = createMapper({ ok: 'ok', bad: 'bad' } as never, getValue as never, setter as never, undefined, undefined, undefined, report)
+    expect(setter).toHaveBeenCalledWith({ ok: 2 })
+    expect(report).toHaveBeenCalledWith('bad', expect.any(Error))
+    fail = false
+    mapper.update()
+    expect(setter).toHaveBeenLastCalledWith({ bad: 1 })
+  })
+
+  it('基线与运行期都抛错：不上报、不下发该键，其余键照常', () => {
+    const getValue = (key: string): number => {
+      if (key === 'bad') throw new Error('boom')
+      return 2
+    }
+    const setter = jest.fn()
+    const report = jest.fn()
+    const mapper = createMapper({ ok: 'ok', bad: 'bad' } as never, getValue as never, setter as never, undefined, undefined, undefined, report)
+    expect(setter).toHaveBeenCalledWith({ ok: 2 })
+    expect(report).toHaveBeenCalledTimes(1)
+    // 运行期取值失败仍按既有口径：坏键跳过、其余键照常，批次结束后把错误抛给订阅通道
+    expect(() => mapper.update()).toThrow('boom')
+    expect(setter).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledTimes(1)
+  })
+})

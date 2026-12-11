@@ -496,7 +496,13 @@ export function connectHost<H, S extends State, A extends Actions, G extends Get
       const hasMappers = Object.keys(stateMapping).length > 0 || Object.keys(gettersMapping).length > 0
       const { unsubscribe, runMappers } = subscribeMappers(
         createStoreSubscriber(store),
-        bindMapperPair(store, stateMapping, gettersMapping, batchedDeliver),
+        bindMapperPair(store, stateMapping, gettersMapping, batchedDeliver, (localKey, error) => {
+          // 绑定期单键取值失败（如 getter 在初始状态抛错）：跳过该键、绑定继续，与运行期单键隔离同口径
+          if (!isProduction()) {
+            console.error('[' + spec.label + '] 映射键 "' + localKey + '" 初始取值失败，已跳过：', error)
+          }
+          store.hooks.emit('onError', error, 'mapping')
+        }),
         withBatching,
       )
       // 先登记退订再注册对齐回调——registerRealign 若抛错，回滚列表必须已包含 unsubscribe，

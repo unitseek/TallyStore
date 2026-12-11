@@ -387,3 +387,27 @@ describe('withAppStore · store 形参校验', () => {
     store.destroy()
   })
 })
+
+describe('withAppStore · 绑定期 getter 抛错的单键隔离', () => {
+  it('初始状态 getter 抛错：onLaunch 不抛、globalData 仍写入合法键', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({
+      name: 'm10-app',
+      state: () => ({ user: null as null | { name: string }, count: 0 }),
+      getters: { name: (state) => state.user!.name },
+    })
+    const errors: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      errors.push([error, source])
+    })
+    const app = (withAppStore as unknown as (a: unknown, b?: unknown) => (c: object) => DecoratedApp)(store, { mapState: ['count'], mapGetters: ['name'] })({
+      globalData: {},
+    })
+    const host: AppHost = { globalData: {} }
+    expect(() => app.onLaunch.call(host)).not.toThrow()
+    expect(host.globalData).toMatchObject({ count: 0 })
+    expect(errors.some(([, source]) => source === 'mapping')).toBe(true)
+    consoleError.mockRestore()
+    store.destroy()
+  })
+})

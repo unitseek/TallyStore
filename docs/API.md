@@ -385,6 +385,9 @@ addSensitiveKeyPatterns(['employeeno']) // 扩展业务敏感键（需走评审�
   这些类型（或 BigInt / Symbol / 循环引用）时，该本地键被剔除、不进入 `setData`，并经
   `onError(INVALID_MAPPING, 'mapping')` 上报路径；合法兄弟键照常下发。`Map` / `Set` 允许
   存在于状态，但须在 action 内派生普通数据后再映射（`Date` / `RegExp` 放行）
+- **绑定期 getter 抛错按单键隔离**：`mapGetters` 的 getter 在初始状态抛错（如 `user: null`）时
+  跳过该键、其余键照常绑定并下发，错误经 `onError(error, 'mapping')` 上报；该键恢复后的首次成功值
+  必定下发。运行期同一 getter 抛错仍按既有口径跳过该键、其余键照常（错误经 `onError(error, 'notify')` 上报）
 - 映射值变为 `undefined` 时下发 `null`（微信 setData 不接受 undefined），用于清除宿主旧值
 - `mapActions` 的本地名不得与宿主生命周期/框架成员同名（如 `onLoad` / `onShow` / `setData` /
   `data`），Page 与 Component 同口径：冲突时跳过并经 `onError(error, 'bindActions')` 上报

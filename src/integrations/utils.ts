@@ -52,6 +52,9 @@ export function parseMapping(mapping: ReadonlyArray<PropertyKey> | Record<string
   return result
 }
 
+/** 基线取值失败的哨兵：与任何真实状态值都不相等（safeEqual / === 均判为「有变化」），恢复后首次成功值必定下发 */
+const MISSING_BASELINE = Symbol('tallystore.missingBaseline')
+
 /** 以自有数据属性写入映射项：`'__proto__'` 用普通赋值会命中 Object.prototype 的 setter */
 function setOwnEntry<T>(target: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
@@ -327,6 +330,8 @@ export function createStoreSubscriber<S extends State>(store: Store<S>): (callba
  * validateInitial（可选）在初始映射时逐键校验值（可序列化校验）。
  * reportInvalidRuntime（可选）在运行期组装载荷后递归校验不可序列化值：
  * 命中时该本地键从本次 setData 载荷剔除、绝不传给宿主，且不推进 prevValues（下次通知可重试）。
+ * reportInitialError（可选）：基线取值抛错的键（典型是 getter 在初始状态抛错）跳过初始下发，
+ * 其余键照常；错误经该回调上报（不抛，绑定不回滚）。与运行期的单键隔离同口径。
  */
 export function createMapper(
   mappings: Record<string, string>,
@@ -335,6 +340,7 @@ export function createMapper(
   changedKeys?: (storeKey: string) => boolean,
   validateInitial?: (localKey: string, value: unknown) => void,
   reportInvalidRuntime?: (localKey: string, paths: readonly string[]) => void,
+  reportInitialError?: (localKey: string, error: unknown) => void,
 ): { update: () => void } {
   const entries = Object.entries(mappings)
 
@@ -345,8 +351,15 @@ export function createMapper(
   // 记录上次各映射键的值用于跳过无变化的 setData；小程序 setData 开销大，
   // 与本地映射无关的 store 变化不应触发视图更新
   const prevValues: Record<string, unknown> = {}
+  const baselineErrors: Array<[string, unknown]> = []
   for (const [localKey, storeKey] of entries) {
-    setOwnEntry(prevValues, localKey, getValue(storeKey))
+    try {
+      setOwnEntry(prevValues, localKey, getValue(storeKey))
+    } catch (error) {
+      // 基线取值失败：该键跳过初始下发（记哨兵基线，恢复后的首次成功值必定下发），其余键照常绑定
+      setOwnEntry(prevValues, localKey, MISSING_BASELINE)
+      baselineErrors.push([localKey, error])
+    }
   }
 
   const updateAll = () => {
@@ -432,7 +445,7 @@ export function createMapper(
   // 清值语义针对「已有下发基线」的键，两者口径不同，故保留并在类型/文档层说明
   const initialValues: Record<string, unknown> = {}
   for (const [localKey] of entries) {
-    if (prevValues[localKey] !== undefined) {
+    if (prevValues[localKey] !== undefined && prevValues[localKey] !== MISSING_BASELINE) {
       // 初始映射逐键校验可序列化性（开发期抛错指出字段；生产期上报放行）
       validateInitial?.(localKey, prevValues[localKey])
       setOwnEntry(initialValues, localKey, prevValues[localKey])
@@ -440,6 +453,12 @@ export function createMapper(
   }
   if (Object.keys(initialValues).length > 0) {
     setter(initialValues)
+  }
+  // 初始下发完成后统一上报基线失败键（不抛：绑定继续）
+  if (reportInitialError !== undefined) {
+    for (const [localKey, error] of baselineErrors) {
+      reportInitialError(localKey, error)
+    }
   }
 
   return { update: updateAll }
@@ -455,6 +474,7 @@ export function bindMapperPair<S extends State>(
   stateMapping: Record<string, string>,
   gettersMapping: Record<string, string>,
   setter: (updates: Record<string, unknown>) => void,
+  reportInitialError?: (localKey: string, error: unknown) => void,
 ): Array<{ update: () => void }> {
   const mappers: Array<{ update: () => void }> = []
   const report = (error: TallyStoreError): void => {
@@ -492,6 +512,7 @@ export function bindMapperPair<S extends State>(
         (key) => store.isStateKeyDirty(key),
         (localKey, value) => assertMappedValueSerializable(store.name, localKey, 'mapState', value, report),
         (localKey, paths) => reportRuntimeInvalid(localKey, paths, 'mapState'),
+        reportInitialError,
       ),
     )
   }
@@ -504,6 +525,7 @@ export function bindMapperPair<S extends State>(
         undefined,
         (localKey, value) => assertMappedValueSerializable(store.name, localKey, 'mapGetters', value, report),
         (localKey, paths) => reportRuntimeInvalid(localKey, paths, 'mapGetters'),
+        reportInitialError,
       ),
     )
   }

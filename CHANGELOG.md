@@ -23,6 +23,7 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
   错误消息不再回显原值。
 - persistence 在默认同步通知下恢复发生迁移 / 补版本信封后不再立即写回：现在安装完成后立即
   把升级后的信封写回存储，不依赖下一次状态变更。
+- metrics 计数器的作用域从插件工厂移到 `install`：同一插件实例装到多个 Store 时不再跨 Store 累加。
 
 ## [0.1.0] - 2026-10-28
 

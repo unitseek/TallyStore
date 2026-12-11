@@ -450,6 +450,8 @@ store.use(plugin)
 `collector.snapshot()` 供测试与诊断读计数。生产默认不安装。action 耗时为**同步执行段**
 口径（异步 action 不含 `await` 段）。
 
+- **多 Store 隔离**：计数器按 Store 实例隔离；同一插件实例装到多个 Store 时各自计数；`collector` 指向最近一次安装的 Store。
+
 ### persistencePlugin
 
 `persistencePlugin(options?: PersistenceOptions<S>): Plugin<S>`。请用**工厂形式**并显式传

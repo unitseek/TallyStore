@@ -126,18 +126,6 @@ export interface MetricsCollector {
 }
 
 const createMetricsPlugin = (options: MetricsPluginOptions = {}): Plugin & { collector?: MetricsCollector } => {
-  let counters = {
-    notifications: 0,
-    hostWrites: 0,
-    hostWriteBytes: 0,
-    lastHostWriteBytes: 0,
-    maxHostWriteBytes: 0,
-    lastHost: null as string | null,
-    lastActionName: null as string | null,
-    actionCount: 0,
-    actionTotalMs: 0,
-    errors: 0,
-  }
   const sink = options.sink
   // 采样率归一化：非有限值按 0（== 只计数不上报），越界值夹到 [0, 1]。
   // 不能原样使用：NaN 让 sampled() 恒 false 而静默失效，2 / -1 分别退化为全量与永久静默，
@@ -149,6 +137,19 @@ const createMetricsPlugin = (options: MetricsPluginOptions = {}): Plugin & { col
   const plugin: Plugin & { collector?: MetricsCollector } = {
     name: 'metrics',
     install(store: Store) {
+      // 计数器按 Store 实例隔离：同一插件实例装到多个 Store 时互不串扰
+      let counters = {
+        notifications: 0,
+        hostWrites: 0,
+        hostWriteBytes: 0,
+        lastHostWriteBytes: 0,
+        maxHostWriteBytes: 0,
+        lastHost: null as string | null,
+        lastActionName: null as string | null,
+        actionCount: 0,
+        actionTotalMs: 0,
+        errors: 0,
+      }
       // 事件构造的唯一出口：report 与卸载关账共用同一份 schema，避免两处漂移
       const buildEvent = (): MetricsEvent => ({
         type: 'metrics',
@@ -277,6 +278,7 @@ const createMetricsPlugin = (options: MetricsPluginOptions = {}): Plugin & { col
         }),
       )
 
+      // collector 挂在共享的插件对象上：指向最近一次 install 的 Store（计数器本身按 Store 隔离）
       plugin.collector = {
         snapshot: () => ({ ...counters, subscriptions: store.getSubscriptionCount() }),
       }

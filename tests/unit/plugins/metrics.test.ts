@@ -417,3 +417,38 @@ describe(' sink schema 运行时校验', () => {
     }
   })
 })
+
+describe(' metricsPlugin · 多 Store 隔离', () => {
+  it('同一插件实例装到两个 Store：计数器互不串扰', () => {
+    const events: MetricsEvent[] = []
+    const sink: MetricsSink = { report: (event) => events.push(event) }
+    const plugin = metricsPlugin({ sink, sampleRate: 1 })
+    const makeStore = (name: string) =>
+      createStore({
+        name,
+        state: () => ({ n: 0 }),
+        actions: {
+          inc() {
+            this.setState('n', this.getState().n + 1)
+          },
+        },
+      })
+    const a = makeStore('m9-A')
+    const b = makeStore('m9-B')
+    a.use(plugin)
+    b.use(plugin)
+    a.dispatch('inc')
+    b.dispatch('inc')
+    b.dispatch('inc')
+    const last = (name: string): MetricsEvent | undefined => [...events].reverse().find((event) => event.storeName === name)
+    expect(last('m9-A')!.actionCount).toBe(1)
+    expect(last('m9-B')!.actionCount).toBe(2)
+    expect(last('m9-A')!.notifications).toBe(1)
+    expect(last('m9-B')!.notifications).toBe(2)
+    // collector 指向最近一次安装的 Store
+    const collector = (plugin as { collector?: { snapshot: () => Record<string, number> } }).collector!
+    expect(collector.snapshot().actionCount).toBe(2)
+    a.destroy()
+    b.destroy()
+  })
+})

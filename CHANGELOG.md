@@ -26,6 +26,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - metrics 计数器的作用域从插件工厂移到 `install`：同一插件实例装到多个 Store 时不再跨 Store 累加。
 - 三端集成写成单对象 `withPageStore({ store, ... })` 时现在在装饰期抛带两参数提示的 `TypeError`
   （此前是 `store.getState is not a function`）；同步更正 skill 文档与 API.md 的表述。
+- 监听器（含同步模式的映射更新器）抛错经 `onError` 上报时现在带 `source='notify'`；API.md 的 source
+  枚举补全 `'subscribe'` / `'restore'` 与钩子名。
 
 ## [0.1.0] - 2026-10-28
 

@@ -278,7 +278,7 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
 | ------------------------------------------------------------- | -------------------------------------------------------- |
 | `'register'`                                                  | 生产期重复 Store `name`                                  |
 | `'dispatch'`                                                  | action 执行收尾链路自身抛错                              |
-| `'notify'`                                                    | 同步模式下订阅者（含映射更新器）抛错                     |
+| `'notify'`                                                    | 订阅者（含映射更新器）抛错（同步与异步通知链）           |
 | `'stateProtection'`                                           | 生产期非法直写（三档降级均上报）                         |
 | `'payload'`                                                   | 映射写入载荷超过 `maxPayloadBytes`                       |
 | `'mapping'`                                                   | 非法映射（字段不存在 / 本地键冲突 / 运行期不可序列化值） |
@@ -287,6 +287,11 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
 | `'bindActions'`                                               | action 绑定被跳过（保留成员 / 不可重定义）               |
 | `'persistence'`                                               | 持久化插件各阶段失败                                     |
 | `'withPageStore'` / `'withComponentStore'` / `'withAppStore'` | 微任务调度模式下该入口的宿主写入失败                     |
+| `'subscribe'`                                                 | 订阅上限驱逐（`evict-oldest`）                           |
+| `'restore'`                                                   | `$restore` 形态 / 来源标记异常                           |
+| 钩子名（`beforeSetState` … `onHostWrite`）                    | 钩子处理器抛错（经 `onError` 转投）                      |
+
+异步 action 的 rejection 经 `onError` 上报时不带 source。
 
 dispatch 未知 action、getter 未知名字、getter 执行失败都抛 `TallyStoreError`；内部误用抛普通
 `Error` / `TypeError`。

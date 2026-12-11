@@ -203,7 +203,8 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       notifyOnlyOnChange: options.notify?.onlyOnChange ?? false,
       buildPayload: (needsClone) => (needsClone || !this._stateProtectionEnabled ? this._state : this._stateProxyManager.createStateProxy(this._state, '')),
       // 监听器异常与驱逐事件都挂到 onError 钩子：生产控制台静默，没有这条通道就彻底丢失
-      onListenerError: (error) => this._hooks.emit('onError', error),
+      // 监听器（含同步模式的映射更新器）异常带 source 'notify'：监控按 source 过滤时不再漏报
+      onListenerError: (error) => this._hooks.emit('onError', error, 'notify'),
       onAsyncNotifyError: (error) => this._hooks.emit('onError', error, 'notify'),
       onNotified: (listeners) => this._hooks.emit('onNotify', { listeners }),
       onSubscriberEvicted: (info) =>

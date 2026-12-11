@@ -656,7 +656,7 @@ describe('Store subscribe', () => {
     store.subscribe(second)
     store.setState('count', 1)
     expect(second).toHaveBeenCalledTimes(1)
-    expect(onError).toHaveBeenCalledWith(expect.any(Error))
+    expect(onError).toHaveBeenCalledWith(expect.any(Error), 'notify')
     error.mockRestore()
     store.destroy()
   })
@@ -1212,5 +1212,91 @@ describe('错误上报不带原始实参与敏感值', () => {
       store.state.list[0].accessToken = 'abcdef1234567890'
     }).toThrow(/Attempted value: abc\*\*\*7890/)
     store.destroy()
+  })
+})
+
+describe('onError 的 source 口径', () => {
+  it('监听器抛错：onError 收到 source 为 notify', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({ name: 'm12', state: () => ({ n: 0 }) })
+    const seen: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      seen.push([error, source])
+    })
+    store.subscribe(
+      () => {
+        throw new Error('listener boom')
+      },
+      { readOnly: true },
+    )
+    store.setState('n', 1)
+    expect(seen).toHaveLength(1)
+    expect(seen[0][1]).toBe('notify')
+    consoleError.mockRestore()
+    store.destroy()
+  })
+
+  it('钩子处理器抛错：source 为钩子名', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({ name: 'm12-hook', state: () => ({ n: 0 }) })
+    const seen: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      seen.push([error, source])
+    })
+    store.hooks.on('beforeSetState', () => {
+      throw new Error('hook boom')
+    })
+    store.setState('n', 1)
+    expect(seen).toHaveLength(1)
+    expect(seen[0][1]).toBe('beforeSetState')
+    consoleError.mockRestore()
+    store.destroy()
+  })
+
+  it('驱逐与 $restore 拒绝：source 分别为 subscribe / restore', () => {
+    const store = createStore({ name: 'm12-sources', state: () => ({ n: 0 }), subscription: { maxSubscribers: 1 } })
+    const seen: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      seen.push([error, source])
+    })
+    store.subscribe(() => undefined, { readOnly: true })
+    store.subscribe(() => undefined, { readOnly: true })
+    expect(seen.map(([, source]) => source)).toEqual(['subscribe'])
+
+    const other = createStore({ name: 'm12-restore', state: () => ({ n: 0 }) })
+    const restoreSeen: Array<[unknown, string | undefined]> = []
+    other.hooks.on('onError', (error, source) => {
+      restoreSeen.push([error, source])
+    })
+    expect(() => other.$restore([] as never)).toThrow(TypeError)
+    expect(restoreSeen.map(([, source]) => source)).toEqual(['restore'])
+    store.destroy()
+    other.destroy()
+  })
+
+  it('生产模式同样带 notify', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      const store = createProdStore({ name: 'm12-prod', state: () => ({ n: 0 }) })
+      const seen: Array<[unknown, string | undefined]> = []
+      store.hooks.on('onError', (error, source) => {
+        seen.push([error, source])
+      })
+      store.subscribe(
+        () => {
+          throw new Error('listener boom')
+        },
+        { readOnly: true },
+      )
+      store.setState('n', 1)
+      expect(seen).toHaveLength(1)
+      expect(seen[0][1]).toBe('notify')
+      store.destroy()
+    } finally {
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
   })
 })

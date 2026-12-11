@@ -357,7 +357,8 @@ describe('通知期错误优先级', () => {
     expect(writeSource).toBe('notify')
     const [primaryError, primarySource] = onError.mock.calls[1]
     expect((primaryError as TallyStoreError).code).toBe('GETTER_EXECUTION_ERROR')
-    expect(primarySource).toBeUndefined()
+    // 监听器异常通道现在也带 source 'notify'（与次级上报同口径）
+    expect(primarySource).toBe('notify')
     expect((primaryError as Error).message).toContain('fragile')
 
     page.onUnload.call(host)

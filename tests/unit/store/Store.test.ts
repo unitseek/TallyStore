@@ -983,3 +983,70 @@ describe('异步 action 的通知时机', () => {
     }
   })
 })
+
+describe('$patch 别名标脏', () => {
+  const dirtyKeysDuringNotify = (store: { isStateKeyDirty(key: string): boolean }, keys: string[]): string[] => keys.filter((key) => store.isStateKeyDirty(key))
+
+  it('$patch 就地合并：别名顶层键一并标脏', () => {
+    const shared = { name: 'a' }
+    const store = createStore({ name: 'm2-alias', state: () => ({ profile: shared, editing: shared }) })
+    let dirty: string[] = []
+    store.subscribe(
+      () => {
+        dirty = dirtyKeysDuringNotify(store, ['profile', 'editing'])
+      },
+      { readOnly: true },
+    )
+    store.$patch({ profile: { name: 'b' } })
+    expect(store.getState().editing.name).toBe('b')
+    expect(dirty).toEqual(['profile', 'editing'])
+    store.destroy()
+  })
+
+  it('非别名补丁只标补丁键', () => {
+    const store = createStore({ name: 'm2-plain', state: () => ({ a: { x: 1 }, b: { y: 2 } }) })
+    let dirty: string[] = []
+    store.subscribe(
+      () => {
+        dirty = dirtyKeysDuringNotify(store, ['a', 'b'])
+      },
+      { readOnly: true },
+    )
+    store.$patch({ a: { x: 2 } })
+    expect(dirty).toEqual(['a'])
+    store.destroy()
+  })
+
+  it('数组整体替换不标别名键（别名值未变）', () => {
+    const arr = [1]
+    const store = createStore({ name: 'm2-array', state: () => ({ list: arr, alias: arr }) })
+    let dirty: string[] = []
+    store.subscribe(
+      () => {
+        dirty = dirtyKeysDuringNotify(store, ['list', 'alias'])
+      },
+      { readOnly: true },
+    )
+    store.$patch({ list: [9] })
+    expect(dirty).toEqual(['list'])
+    expect(store.getState().alias).toEqual([1])
+    store.destroy()
+  })
+
+  it('deepMerge 中途抛错时别名键同样标脏', () => {
+    const store = createStore({ name: 'm2-throw', state: () => ({ profile: { name: 'a' }, editing: null as unknown }) })
+    const frozen = Object.freeze({ name: 'a' })
+    store.setState('profile', frozen)
+    store.setState('editing', frozen)
+    let dirty: string[] = []
+    store.subscribe(
+      () => {
+        dirty = dirtyKeysDuringNotify(store, ['profile', 'editing'])
+      },
+      { readOnly: true },
+    )
+    expect(() => store.$patch({ profile: { name: 'b' } })).toThrow(TypeError)
+    expect(dirty).toEqual(['profile', 'editing'])
+    store.destroy()
+  })
+})

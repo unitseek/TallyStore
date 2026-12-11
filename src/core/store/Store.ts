@@ -358,17 +358,29 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       return
     }
 
+    // 就地合并只发生在「当前值与补丁值都是纯对象」时；此时引用同一对象的其它顶层键也会变，
+    // 必须一并标脏（与 this.state 的别名保守标脏同口径），否则集成层按脏键过滤会漏 setData
+    const aliasKeys: Array<string | symbol> = []
+    for (const key of effectiveKeys) {
+      const current = readOwnValue(stateRecord, key)
+      if (!isPlainObject(current) || !isPlainObject(readOwnValue(effective, key))) continue
+      for (const other of ownEnumerableKeys(stateRecord)) {
+        if (other !== key && readOwnValue(stateRecord, other) === current) aliasKeys.push(other)
+      }
+    }
+    const changedKeys = [...effectiveKeys, ...aliasKeys] as Array<keyof S>
+
     try {
       this._withInternalAccess(() => {
         deepMerge(stateRecord, effective)
       })
     } catch (error) {
       // deepMerge 边写边合并：中途抛错时前面的键已落进 state，异常路径同样要记账再原样上抛
-      this._commitPatchEffects(effectiveKeys as Array<keyof S>)
+      this._commitPatchEffects(changedKeys)
       throw error
     }
 
-    this._commitPatchEffects(effectiveKeys as Array<keyof S>)
+    this._commitPatchEffects(changedKeys)
     this._hooks.emit('afterPatch', partialState)
   }
 

@@ -6,7 +6,7 @@
   "exceptions": [
     {
       "file": "src/core/store/Store.ts",
-      "line": 432,
+      "line": 444,
       "metric": "branches",
       "kind": "unreachable",
       "reason": "$snapshot 生效上限的 stateBytes<0 回退分支：snapshotBytes 与 stateBytes 由同一份深克隆状态估算，克隆对不可序列化值的判定同构，\"快照可估算而原状态不可估算\" 组合不可达，保留为防御性回退",
@@ -14,10 +14,10 @@
     },
     {
       "file": "src/core/store/Store.ts",
-      "line": 434,
+      "line": 446,
       "metric": "branches",
       "kind": "unreachable",
-      "reason": "同上：stateBytes<0 才走 ?? 默认上限的 else 分支，随 432 行不可达",
+      "reason": "同上：stateBytes<0 才走 ?? 默认上限的 else 分支，随 444 行不可达",
       "owner": "fix-core"
     },
     {

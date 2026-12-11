@@ -1306,3 +1306,21 @@ describe('配置对象原型保留与原型污染防护', () => {
     store.destroy()
   })
 })
+
+describe('withPageStore：$patch 就地合并的别名键下发', () => {
+  it('只映射别名键时，$patch 改另一顶层键也要 setData', () => {
+    const shared = { name: 'a' }
+    const store = createStore({ name: 'm2-page', state: () => ({ profile: shared, editing: shared }) })
+    const { host, setDataCalls } = createHost()
+    const page = decoratePage(store as never, { mapState: ['editing'] }, { data: {} })
+    page.onLoad.call(host as PageHost)
+    clearCalls(setDataCalls)
+
+    store.$patch({ profile: { name: 'b' } })
+
+    expect(setDataCalls).toHaveLength(1)
+    expect((setDataCalls[0].editing as { name: string }).name).toBe('b')
+    page.onUnload.call(host as PageHost)
+    store.destroy()
+  })
+})

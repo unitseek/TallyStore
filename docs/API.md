@@ -210,6 +210,8 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
   `dispatch` / `store.actions.x()` / action 内的 `this.state` 写入（含数组、Map / Set 变异与描述符、原型操作）；
   读取 `store.state` / `getState()` 不受影响
 
+- **类型化数组**：索引写入与 mutator（`set` / `fill` / `sort` / `reverse` / `copyWithin`）受状态保护（开发期抛错，生产期按 `productionHandler` 降级）；`ArrayBuffer.isView(store.state.buf)` 为 `false`（代理不是类型化数组），需要按视图判断时用 `store.getState().buf`
+
 ### 通知与脏键
 
 - **默认同步**：每次有效写入立即通知。

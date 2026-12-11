@@ -1342,3 +1342,99 @@ describe('StateProxyManager · 原型 / 可扩展性 / 描述符陷阱', () => {
     expect(Object.isExtensible(raw)).toBe(true)
   })
 })
+
+describe('StateProxyManager · 类型化数组 mutator 拦截', () => {
+  const makeState = (): AnyRecord => ({ buf: new Uint8Array([3, 1, 2]), nested: { view: new Int16Array([1, 2]) } })
+  const mutators: Array<[string, (buf: Uint8Array) => unknown]> = [
+    ['fill', (buf) => buf.fill(7)],
+    ['set', (buf) => buf.set([9], 0)],
+    ['sort', (buf) => buf.sort()],
+    ['reverse', (buf) => buf.reverse()],
+    ['copyWithin', (buf) => buf.copyWithin(0, 1)],
+  ]
+
+  it('开发期：五个 mutator 均抛 Direct mutation 且底层不变', () => {
+    const { manager } = makeHarness()
+    const state = makeState()
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    for (const [name, call] of mutators) {
+      expect(() => call(proxy.buf)).toThrow(new RegExp('Direct mutation of state "buf"[\\s\\S]*Operation: ' + name))
+    }
+    expect(Array.from(state.buf)).toEqual([3, 1, 2])
+  })
+
+  it('嵌套类型化数组：路径为自身路径（nested.view）', () => {
+    const { manager } = makeHarness()
+    const state = makeState()
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => proxy.nested.view.fill(9)).toThrow(/Direct mutation of state "nested\.view"[\s\S]*Operation: fill/)
+    expect(Array.from(state.nested.view)).toEqual([1, 2])
+  })
+
+  it('索引写入仍被 set 陷阱拦截；非 mutator 方法不受影响；ArrayBuffer.isView(代理) 为 false（已知限制）', () => {
+    const { manager } = makeHarness()
+    const state = makeState()
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(() => {
+      proxy.buf[0] = 9
+    }).toThrow(/Direct mutation of state "buf\.0"/)
+    expect(proxy.buf.indexOf(1)).toBe(1)
+    expect(Array.from(proxy.buf.subarray(1))).toEqual([1, 2])
+    expect(ArrayBuffer.isView(proxy.buf)).toBe(false)
+    expect(ArrayBuffer.isView(state.buf)).toBe(true)
+  })
+
+  it('拦截器按 (owner, 方法名, 底层函数) 复用；自有同名属性不拦截', () => {
+    const { manager } = makeHarness()
+    const state = makeState()
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    expect(proxy.buf.fill).toBe(proxy.buf.fill)
+    const own = (): string => 'own'
+    ;(state.buf as unknown as AnyRecord).fill = own
+    expect(proxy.buf.fill()).toBe('own')
+    expect(Array.from(state.buf)).toEqual([3, 1, 2])
+  })
+
+  it('内部访问放行：mutator 正常生效', () => {
+    const { manager, setInternal } = makeHarness()
+    const state = makeState()
+    const proxy = manager.createStateProxy(state, '') as AnyRecord
+    setInternal(true)
+    proxy.buf.fill(7)
+    expect(Array.from(state.buf)).toEqual([7, 7, 7])
+  })
+
+  it('生产三档：error 抛错 / warn 告警并改写 / silent 静默改写', async () => {
+    const originalEnv = process.env.NODE_ENV
+    for (const handler of ['error', 'warn', 'silent'] as const) {
+      process.env.NODE_ENV = 'production'
+      jest.resetModules()
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      try {
+        const stateProxyModule = await import('../../../src/core/store/StateProxy.js')
+        const coreModule = await import('../../../src/core/store/proxyCore.js')
+        const manager = new stateProxyModule.StateProxyManager<AnyRecord>({
+          protection: { enabled: true, deep: true, productionHandler: handler },
+          proxyCache: coreModule.createProxyCache(),
+          isInternalAccess: () => false,
+        })
+        const state = makeState()
+        const proxy = manager.createStateProxy(state, '') as AnyRecord
+        if (handler === 'error') {
+          expect(() => proxy.buf.fill(7)).toThrow(/Direct mutation/)
+          expect(Array.from(state.buf)).toEqual([3, 1, 2])
+        } else {
+          proxy.buf.fill(7)
+          expect(Array.from(state.buf)).toEqual([7, 7, 7])
+        }
+        if (handler === 'silent') expect(warnSpy).not.toHaveBeenCalled()
+        if (handler === 'warn') expect(warnSpy).toHaveBeenCalledTimes(1)
+      } finally {
+        warnSpy.mockRestore()
+        if (originalEnv === undefined) delete process.env.NODE_ENV
+        else process.env.NODE_ENV = originalEnv
+        jest.resetModules()
+      }
+    }
+  })
+})

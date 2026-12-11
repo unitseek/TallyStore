@@ -21,6 +21,9 @@ import {
 /** 根状态在错误消息里的可读名称：空路径无法定位「哪个对象被改」 */
 const ROOT_PATH_LABEL = '<root>'
 
+/** 类型化数组的 mutator：走内部槽位、不触发 [[Set]]，必须与数组变异方法一样显式拦截 */
+const TYPED_ARRAY_MUTATORS = new Set(['set', 'fill', 'sort', 'reverse', 'copyWithin'])
+
 function displayPath(path: string): string {
   return path === '' ? ROOT_PATH_LABEL : path
 }
@@ -48,6 +51,8 @@ export class StateProxyManager<S extends State = State> {
   private readonly _onIllegalMutation?: (error: unknown, path: string) => void
   /** 已绑定到原始接收者的方法缓存（按 owner/key/底层函数复用） */
   private readonly _boundMethods: BoundMethodCache = createBoundMethodCache()
+  /** 类型化数组 mutator 拦截器缓存：按 (owner, key, 底层函数) 复用，保证 state.buf.fill === state.buf.fill */
+  private readonly _typedArrayInterceptors: WeakMap<object, Map<string | symbol, { raw: unknown; interceptor: unknown }>> = new WeakMap()
   /**
    * 代理 → 原始对象。Map/Set 的 has / get / delete / set / add 可能收到本管理器产出的
    * 代理（如把 get 出来的值当 key），方法实现前必须先反查原始对象，否则内部槽位比较失败。
@@ -192,7 +197,7 @@ export class StateProxyManager<S extends State = State> {
               return descriptor.value
             }
           }
-          return self._bindMethod(obj, key, value)
+          return self._bindMethod(obj, key, value, path)
         }
 
         return self._readChild(obj, key, value, path, false)
@@ -276,8 +281,8 @@ export class StateProxyManager<S extends State = State> {
     return value
   }
 
-  /** 非普通实例（类实例、类型化数组等）的方法绑定到原始接收者。 */
-  private _bindMethod(owner: object | null, key: string | symbol, value: unknown): unknown {
+  /** 非普通实例（类实例、类型化数组等）的方法绑定到原始接收者；类型化数组的 mutator 额外拦截。 */
+  private _bindMethod(owner: object | null, key: string | symbol, value: unknown, path: string): unknown {
     if (typeof value !== 'function' || owner === null) {
       return value
     }
@@ -286,7 +291,46 @@ export class StateProxyManager<S extends State = State> {
     if (prototype === Object.prototype || prototype === null) {
       return value
     }
+    // 类型化数组的 mutator 走内部槽位、不触发 [[Set]]（索引写入由 set 陷阱拦截，方法调用不会）：
+    // 与数组变异方法同口径拦截；自有同名属性优先，不拦截
+    if (
+      typeof key === 'string' &&
+      TYPED_ARRAY_MUTATORS.has(key) &&
+      ArrayBuffer.isView(owner) &&
+      !(owner instanceof DataView) &&
+      !Object.prototype.hasOwnProperty.call(owner, key)
+    ) {
+      return this._typedArrayInterceptor(owner, key, value, path)
+    }
     return bindMethodToOwner(this._boundMethods, owner, key, value)
+  }
+
+  /** 类型化数组 mutator 的拦截器：非法访问按档位处理，降级放行时参数解包后作用于原始接收者。 */
+  private _typedArrayInterceptor(owner: object, key: string, raw: unknown, path: string): unknown {
+    const self = this
+    let byKey = this._typedArrayInterceptors.get(owner)
+    if (byKey === undefined) {
+      byKey = new Map()
+      this._typedArrayInterceptors.set(owner, byKey)
+    }
+    const cached = byKey.get(key)
+    // 只在底层函数没换时复用
+    if (cached !== undefined && cached.raw === raw) {
+      return cached.interceptor
+    }
+    const source = raw as (...args: unknown[]) => unknown
+    const interceptor = function (...args: unknown[]): unknown {
+      if (!self._isInternalAccess()) {
+        self._handleIllegalMutation(path, args, key)
+      }
+      // 生产 warn/silent 降级下参数原样进入裸数组会把保护代理写进状态：写入前解包
+      return source.apply(
+        owner,
+        args.map((arg) => self._deepUnwrap(arg)),
+      )
+    }
+    byKey.set(key, { raw, interceptor })
+    return interceptor
   }
 
   /** 创建浅层 Proxy（仅保护顶层属性；可达的 Map/Set 仍保护其变异方法）。 */

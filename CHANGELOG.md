@@ -17,6 +17,16 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - `ErrorCode` 现作为运行时值从主入口导出（此前仅类型；F-3 方案 A）。
 - `subscribe(listener, { pinned: true })`：声明不占订阅额度、不被驱逐的订阅（插件用）。
 - 构造期开发告警：初始状态含不可克隆对象（类实例、类型化数组、`Promise` 等）时指出路径。
+- `scripts/check-module-docs-guard.mjs`：模块文档检查前的守卫——模块键未在 `module-docs.config.json`
+  登记即 exit 2（此前 vendored 检查器静默回退 Apache-2.0 默认口径）。
+- `check:boundary:fixture`：发布链复用 CI 的「违规 fixture 必须被检出」判定（检查器崩溃、未检出或
+  fixture 缺失都失败）。
+- 产物可达性门禁：`build-weapp` 写出产物后从发布入口沿 `require` 做可达性检查，存在入口不可达的模块
+  即构建失败（`scripts/lib/dist-graph.mjs`）。
+- `prepublishOnly` 补齐 CI 的门禁集合：`examples:sync` + 镜像 diff、`check-docs-version` /
+  `check-docs-examples`、`check:boundary:fixture`、`pnpm audit --audit-level high`、`sbom`。
+- 门禁脚本自身的用例：coverage-manifest、dual-renderer smoke、docs-lint、sync-wiki、模块文档守卫、
+  分包边界包装脚本与产物可达性（`tests/unit/tools/`）。
 
 ### Changed
 
@@ -25,6 +35,16 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - 文档化 `$reset()` 的已知限制：不可克隆对象与初始源共享同一实例，重置不会还原它们的修改。
 - 绑定期映射键取值失败（如 getter 在初始状态抛错）改为单键隔离：跳过该键、经 `onError('mapping')`
   上报，不再让整页 / 整 App 的绑定回滚。
+- CI 与 Docs Check 工作流在 `develop` 直推时也运行（此前仅 `main` 与 PR）。
+- `coverage-manifest` 的核心模块清单移到 `scripts/core-coverage-exceptions.json` 的 `coreModules` 字段
+  （单一真源），并支持 `--coverage-dir` / `--exceptions` / `--output`。
+- `dual-renderer-smoke`：WebView 与 Skyline 两组都必须有检查项（0/0 不再判通过），支持
+  `--stdout-file` / `--output`。
+- `docs-lint`：畸形链接（无法解码）记 ERROR 而非崩溃；越出仓库根的链接记 ERROR（AGENTS.md 的两条
+  governance 跨仓链接豁免）；ERROR 行改走 stderr。
+- `sync-wiki`：0 个公开页面时 exit 1（`--allow-empty` 显式放行），不再把空镜像推上 wiki。
+- 集成层内部模块按职责拆分（`mapping` / `mapper` / `host` / `delivery`），删除
+  `src/integrations/utils.ts` 与死 barrel `src/core/store/index.ts`；纯类型模块 `types.ts` 不再产出运行时文件。
 
 ### Fixed
 
@@ -51,6 +71,7 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - 浅保护下根为类实例 / 类型化数组时方法未绑定原始接收者（`#private` / 内部槽位访问抛 `TypeError`）：现在与深保护同口径。
 - 状态保护层与脏跟踪层共用代理注册表：任一层产出的代理写进另一层管辖的容器时都会被解包成原始对象
   （此前跨层写入会把代理落进裸状态；经 `setState` 落库的脏跟踪代理现在读出的是保护代理）。
+- 覆盖率例外清单中 5 条「防御性」分支实际可覆盖，已补用例并删除豁免（18 → 13 条）。
 
 ## [0.1.0] - 2026-10-28
 

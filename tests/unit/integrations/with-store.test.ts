@@ -1427,3 +1427,124 @@ describe('withPageStore · 绑定期 getter 抛错的单键隔离', () => {
     }
   })
 })
+
+describe('生产模式：清理隔离与绑定告警静默', () => {
+  type ProdIndex = typeof import('../../../src/index.js')
+  type ProdModule = typeof import('../../../src/integrations/with-store.js')
+  type ProdComponent = {
+    lifetimes: { attached: (this: Record<string, unknown>) => void; detached: (this: Record<string, unknown>) => void }
+    methods: Record<string, unknown>
+  }
+
+  async function withProduction(run: (ctx: { index: ProdIndex; mod: ProdModule; warn: jest.SpyInstance }) => Promise<void>): Promise<void> {
+    const previous = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    jest.resetModules()
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const index = await import('../../../src/index.js')
+      const mod = await import('../../../src/integrations/with-store.js')
+      await run({ index, mod, warn })
+    } finally {
+      warn.mockRestore()
+      if (previous === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previous
+      jest.resetModules()
+    }
+  }
+
+  function makeProdStore(index: ProdIndex, name: string) {
+    return index.createStore({
+      name,
+      state: () => ({ count: 0 }),
+      actions: {
+        inc() {
+          this.setState('count', this.getState().count + 1)
+        },
+      },
+    })
+  }
+
+  it('production 下生命周期清理失败：只经 onError(unbind) 上报，不 console.warn', async () => {
+    await withProduction(async ({ index, mod, warn }) => {
+      const store = makeProdStore(index, 'prod-cleanup')
+      const component = (mod.withComponentStore(store, { mapActions: ['inc'] } as never) as unknown as (c: object) => ProdComponent)({
+        methods: {},
+        lifetimes: {
+          detached() {
+            throw new Error('detached boom')
+          },
+        },
+      })
+      const { host } = createHost({ methods: {} })
+      component.lifetimes.attached.call(host)
+      const onError = jest.fn()
+      store.hooks.on('onError', onError)
+
+      // 注入清理步骤失败：disconnectHost 读取订阅计数时抛错（与开发期用例同一手法）
+      const originalCount = store.getSubscriptionCount.bind(store)
+      let failOnce = true
+      ;(store as unknown as { getSubscriptionCount: () => number }).getSubscriptionCount = () => {
+        if (failOnce) {
+          failOnce = false
+          throw new Error('cleanup boom')
+        }
+        return originalCount()
+      }
+
+      expect(() => component.lifetimes.detached.call(host)).toThrow('detached boom')
+      expect(onError.mock.calls.some(([error, source]) => (error as Error).message === 'cleanup boom' && source === 'unbind')).toBe(true)
+      expect(warn).not.toHaveBeenCalled()
+      expect('inc' in (host.methods as Record<string, unknown>)).toBe(false)
+      store.destroy()
+    })
+  })
+
+  it('production 下保留 action 名冲突：只上报 onError(bindActions)，不 console.warn', async () => {
+    await withProduction(async ({ index, mod, warn }) => {
+      const store = makeProdStore(index, 'prod-reserved')
+      const onError = jest.fn()
+      store.hooks.on('onError', onError)
+      const component = (mod.withComponentStore(store, { mapActions: { setData: 'inc', inc: 'inc' } } as never) as unknown as (c: object) => ProdComponent)({
+        methods: {},
+      })
+      const { host } = createHost({ methods: {} })
+
+      component.lifetimes.attached.call(host)
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect((onError.mock.calls[0][0] as { code?: string }).code).toBe('INVALID_MAPPING')
+      expect(onError.mock.calls[0][1]).toBe('bindActions')
+      expect(warn).not.toHaveBeenCalled()
+      expect('setData' in (host.methods as Record<string, unknown>)).toBe(false)
+      expect(typeof (host.methods as Record<string, unknown>).inc).toBe('function')
+
+      component.lifetimes.detached.call(host)
+      store.destroy()
+    })
+  })
+
+  it('production 下实例成员不可重定义：只上报 onError(bindActions)，不 console.warn', async () => {
+    await withProduction(async ({ index, mod, warn }) => {
+      const store = makeProdStore(index, 'prod-locked')
+      const onError = jest.fn()
+      store.hooks.on('onError', onError)
+      const component = (mod.withComponentStore(store, { mapActions: ['inc'] } as never) as unknown as (c: object) => ProdComponent)({ methods: {} })
+      // 原生实例（无 methods 命名空间）：实例顶层成员不可重定义
+      const { host } = createHost()
+      Object.defineProperty(host, 'inc', { value: 'locked', writable: false, configurable: false })
+
+      component.lifetimes.attached.call(host)
+
+      expect(host.inc).toBe('locked')
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect((onError.mock.calls[0][0] as { code?: string }).code).toBe('INVALID_MAPPING')
+      expect(onError.mock.calls[0][1]).toBe('bindActions')
+      expect(warn).not.toHaveBeenCalled()
+
+      expect(() => component.lifetimes.detached.call(host)).not.toThrow()
+      expect(host.inc).toBe('locked')
+      store.destroy()
+    })
+  })
+})

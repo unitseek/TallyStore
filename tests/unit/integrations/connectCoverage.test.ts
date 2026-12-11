@@ -305,3 +305,107 @@ describe('connectHost · maxPayloadBytes=0 跳过字节估算', () => {
     stringifySpy.mockRestore()
   })
 })
+
+describe('connectHost · 失败绑定清理不误删同宿主的其它 store', () => {
+  /** 写入宿主；failOn 命中的载荷直接抛错（模拟宿主 setData 失败） */
+  function makeSpec(failOn: (updates: Record<string, unknown>) => boolean): HostSpec<Host> {
+    return defaultSpec({
+      write: (target, updates) => {
+        if (failOn(updates)) throw new Error('write boom')
+        ;(target as unknown as { setData: (patch: Record<string, unknown>) => void }).setData(updates)
+      },
+    })
+  }
+
+  it('第二个 store 映射同一本地键失败（开发期 INVALID_MAPPING）：先绑定方仍工作，后者换本地键后可成功绑定', () => {
+    const storeA = createStore({ name: 'conflict-a', state: () => ({ count: 0 }) })
+    const storeB = createStore({ name: 'conflict-b', state: () => ({ count: 0 }) })
+    const { host: rawHost } = createHost()
+    const host = rawHost as Host
+    const spec = makeSpec(() => false)
+    try {
+      connectHost(storeA, { mapState: ['count'] }, host, spec)
+      expect(host.data.count).toBe(0)
+
+      let caught: unknown
+      try {
+        connectHost(storeB, { mapState: ['count'] }, host, spec)
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(TallyStoreError)
+      expect((caught as TallyStoreError).code).toBe('INVALID_MAPPING')
+
+      // 先绑定方的映射与本地键占用都还在
+      storeA.setState('count', 3)
+      expect(host.data.count).toBe(3)
+      expect(storeB.getSubscriptionCount()).toBe(0)
+
+      // B 换用其它本地键后可成功绑定，与 A 共存
+      connectHost(storeB, { mapState: { total: 'count' } }, host, spec)
+      storeB.setState('count', 7)
+      expect(host.data.total).toBe(7)
+      storeA.setState('count', 4)
+      expect(host.data.count).toBe(4)
+      expect(host.data.total).toBe(7)
+    } finally {
+      disconnectHost(host, storeA)
+      disconnectHost(host, storeB)
+      storeA.destroy()
+      storeB.destroy()
+    }
+  })
+
+  it('第二个 store 的初始写入失败（HOST_WRITE_ERROR）回滚：只删自己的槽位，先绑定方的映射与订阅不受影响', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const storeA = createStore({ name: 'rollback-a', state: () => ({ count: 0 }) })
+    const storeB = createStore({ name: 'rollback-b', state: () => ({ count: 0 }) })
+    const { host: rawHost } = createHost()
+    const host = rawHost as Host
+    try {
+      connectHost(
+        storeA,
+        { mapState: ['count'] },
+        host,
+        makeSpec(() => false),
+      )
+
+      let caught: unknown
+      try {
+        connectHost(
+          storeB,
+          { mapState: { total: 'count' } },
+          host,
+          makeSpec((updates) => 'total' in updates),
+        )
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(TallyStoreError)
+      expect((caught as TallyStoreError).code).toBe('HOST_WRITE_ERROR')
+
+      // B 的失败绑定已回滚：不留订阅
+      expect(storeB.getSubscriptionCount()).toBe(0)
+      // A 的绑定仍在：宿主条目没有被失败清理误删，状态变化照常下发
+      storeA.setState('count', 3)
+      expect(host.data.count).toBe(3)
+      expect(host.data.total).toBeUndefined()
+
+      // B 修好写入后可重新绑定（本地键 total 已随失败释放）
+      connectHost(
+        storeB,
+        { mapState: { total: 'count' } },
+        host,
+        makeSpec(() => false),
+      )
+      storeB.setState('count', 7)
+      expect(host.data.total).toBe(7)
+    } finally {
+      disconnectHost(host, storeA)
+      disconnectHost(host, storeB)
+      storeA.destroy()
+      storeB.destroy()
+      consoleError.mockRestore()
+    }
+  })
+})

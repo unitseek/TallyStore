@@ -237,6 +237,37 @@ describe('createBackgroundGate · 可见写入失败期间的重入缓存不得�
     expect(writes).toEqual([{ count: 5, label: 'a', extra: 7 }])
     gate.dispose()
   })
+
+  it('可见分支写入失败且期间没有重入缓存：保留批（含本次新值）原样放回并上抛，下一次 reveal 重试交付', () => {
+    const host: Record<string, unknown> = {}
+    const writes: Array<Record<string, unknown>> = []
+    let revealFails = true
+    let visibleFails = true
+    const gate = createBackgroundGate(
+      host,
+      (updates) => {
+        if (revealFails) throw new Error('reveal write boom')
+        if (visibleFails) throw new Error('visible write boom')
+        writes.push({ ...updates })
+      },
+      () => {},
+    )
+    gate.registerRealign(() => {})
+    markHostHidden(host, true)
+    gate.gatedWrite({ count: 1, label: 'a' })
+    markHostHidden(host, false) // reveal 失败 → pending = { count: 1, label: 'a' }
+    expect(writes).toHaveLength(0)
+
+    revealFails = false
+    // 写入直接抛错、不重入 gatedWrite：没有可合并的 pendingBackground
+    expect(() => gate.gatedWrite({ count: 2 })).toThrow('visible write boom')
+
+    visibleFails = false
+    markHostHidden(host, true)
+    markHostHidden(host, false) // 下一次 reveal 交付保留批：本次新值已 overlay 在内
+    expect(writes).toEqual([{ count: 2, label: 'a' }])
+    gate.dispose()
+  })
 })
 
 describe('wrapVisibilityLifecycles：三入口共用的顺序语义', () => {

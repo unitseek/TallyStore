@@ -30,14 +30,6 @@
     },
     {
       "file": "src/integrations/connect.ts",
-      "line": 216,
-      "metric": "branches",
-      "kind": "defensive",
-      "reason": "同上：byStore 删空后清理宿主条目的分支，正常路径由解绑主流程处理，此处兜底",
-      "owner": "fix-integrations"
-    },
-    {
-      "file": "src/integrations/connect.ts",
       "line": 295,
       "metric": "branches",
       "kind": "unreachable",
@@ -69,43 +61,11 @@
       "owner": "fix-integrations"
     },
     {
-      "file": "src/integrations/visibility.ts",
-      "line": 165,
-      "metric": "branches",
-      "kind": "defensive",
-      "reason": "失败保留批次写回时的同步重入缓存合并：正常路径 pendingBackground 已在 reveal 时复位为 undefined，仅 write 同步重入后台写入时才有值（宿主 setData 不提供同步重入，防御性保护）",
-      "owner": "fix-integrations"
-    },
-    {
-      "file": "src/integrations/with-store.ts",
-      "line": 88,
-      "metric": "branches",
-      "kind": "defensive",
-      "reason": "生命周期清理失败的生产分支（!isProduction() 为 false）：单测进程恒为开发环境，生产分支由生产模式冒烟覆盖同类口径",
-      "owner": "fix-integrations"
-    },
-    {
       "file": "src/integrations/with-store.ts",
       "line": 92,
       "metric": "branches",
       "kind": "defensive",
       "reason": "清理错误非 Error 实例的归一化分支（error instanceof Error 为 false）：现有用例只抛 Error，防御性",
-      "owner": "fix-integrations"
-    },
-    {
-      "file": "src/integrations/with-store.ts",
-      "line": 208,
-      "metric": "branches",
-      "kind": "defensive",
-      "reason": "保留 action 名冲突告警的生产分支（!isProduction() 为 false），单测进程不可达",
-      "owner": "fix-integrations"
-    },
-    {
-      "file": "src/integrations/with-store.ts",
-      "line": 395,
-      "metric": "branches",
-      "kind": "defensive",
-      "reason": "实例成员不可重定义告警的生产分支（!isProduction() 为 false），单测进程不可达",
       "owner": "fix-integrations"
     },
     {

@@ -1389,3 +1389,35 @@ describe('$reset 与不可克隆对象', () => {
     }
   })
 })
+
+describe('异步通知链的重入护栏', () => {
+  it('notify.async：监听器内无条件写入在 9 次通知后停止，经 onError 上报一次，定时器不被饿死', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const store = createStore({ name: 'm7', state: () => ({ n: 0 }), notify: { async: true } })
+    const errors: Array<[unknown, string | undefined]> = []
+    store.hooks.on('onError', (error, source) => {
+      errors.push([error, source])
+    })
+    let write = true
+    const listener = jest.fn(() => {
+      if (write && listener.mock.calls.length < 50) store.setState('n', store.getState().n + 1)
+    })
+    store.subscribe(listener, { readOnly: true })
+    store.setState('n', 1)
+    const timerFired = new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 0))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(listener).toHaveBeenCalledTimes(9)
+    expect(store.getState().n).toBe(10)
+    expect(errors).toHaveLength(1)
+    expect(errors[0][1]).toBe('notify')
+    await expect(timerFired).resolves.toBe(true)
+    write = false
+    store.setState('n', 100)
+    await flush()
+    await flush()
+    expect(listener).toHaveBeenCalledTimes(10)
+    expect(store.isStateKeyDirty('n')).toBe(false)
+    consoleError.mockRestore()
+    store.destroy()
+  })
+})

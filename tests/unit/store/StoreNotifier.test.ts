@@ -672,3 +672,98 @@ describe('StoreNotifier 订阅上限 · pinned 豁免', () => {
     expect(mixed).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('StoreNotifier 异步通知链的重入护栏', () => {
+  it('notify.async：监听器内无条件续排在 9 次通知后停止，上报一次，定时器不被饿死', async () => {
+    const onAsyncNotifyError = jest.fn()
+    const { notifier } = makeNotifier({ notifyAsync: true, onAsyncNotifyError })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    let write = true
+    // 50 次安全上限只在修复前生效（避免无界微任务循环把测试挂死）；修复后监听器恰好被调用 9 次
+    const listener = jest.fn(() => {
+      if (write && listener.mock.calls.length < 50) notifier.requestNotify()
+    })
+    notifier.subscribe(listener, { readOnly: true })
+    notifier.requestNotify()
+    const timerFired = new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 0))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(listener).toHaveBeenCalledTimes(9)
+    expect(onAsyncNotifyError).toHaveBeenCalledTimes(1)
+    await expect(timerFired).resolves.toBe(true)
+    write = false
+    notifier.requestNotify()
+    await flush()
+    expect(listener).toHaveBeenCalledTimes(10)
+    consoleError.mockRestore()
+  })
+})
+
+describe('StoreNotifier 异步通知链护栏 · 上报通道分支', () => {
+  const runChain = async (notifier: AnyNotifier, listener: () => void): Promise<void> => {
+    notifier.subscribe(listener, { readOnly: true })
+    notifier.requestNotify()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+
+  it('未提供 onAsyncNotifyError：回退 console.error（不静默）', async () => {
+    const { notifier } = makeNotifier({ notifyAsync: true })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const listener = jest.fn(() => {
+      if (listener.mock.calls.length < 50) notifier.requestNotify()
+    })
+    await runChain(notifier, listener)
+    expect(listener).toHaveBeenCalledTimes(9)
+    expect(consoleError).toHaveBeenCalledWith('[TallyStore] Error in async notify:', expect.any(Error))
+    consoleError.mockRestore()
+  })
+
+  it('onAsyncNotifyError 自身抛错：兜底 console.error，不形成 unhandled rejection', async () => {
+    const { notifier } = makeNotifier({
+      notifyAsync: true,
+      onAsyncNotifyError: () => {
+        throw new Error('reporter boom')
+      },
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    const listener = jest.fn(() => {
+      if (listener.mock.calls.length < 50) notifier.requestNotify()
+    })
+    await runChain(notifier, listener)
+    expect(listener).toHaveBeenCalledTimes(9)
+    expect(consoleError).toHaveBeenCalledWith('[TallyStore] Error in async notify error reporter:', expect.any(Error))
+    consoleError.mockRestore()
+  })
+
+  it('生产模式：护栏只走上报通道，不打印 console.error', async () => {
+    const env = process.env.NODE_ENV
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    process.env.NODE_ENV = 'production'
+    jest.resetModules()
+    try {
+      const mod = await import('../../../src/core/store/StoreNotifier.js')
+      const onAsyncNotifyError = jest.fn()
+      const notifier = new mod.StoreNotifier<Record<string, unknown>>({
+        storeName: 'prod-chain',
+        buildPayload: () => ({}),
+        notifyClone: false,
+        notifyAsync: true,
+        notifyOnlyOnChange: false,
+        onAsyncNotifyError,
+      })
+      const listener = jest.fn(() => {
+        if (listener.mock.calls.length < 50) notifier.requestNotify()
+      })
+      notifier.subscribe(listener, { readOnly: true })
+      notifier.requestNotify()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(listener).toHaveBeenCalledTimes(9)
+      expect(onAsyncNotifyError).toHaveBeenCalledTimes(1)
+      expect(consoleError).not.toHaveBeenCalled()
+    } finally {
+      consoleError.mockRestore()
+      if (env === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = env
+      jest.resetModules()
+    }
+  })
+})

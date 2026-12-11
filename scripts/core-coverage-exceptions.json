@@ -134,7 +134,7 @@
     },
     {
       "file": "src/core/store/StoreNotifier.ts",
-      "line": 184,
+      "line": 189,
       "metric": "statements",
       "kind": "unreachable",
       "reason": "_enforceLimit 的 target === undefined 早退：额度只统计非 pinned 注册，触顶时非 pinned 注册数 >= maxSubscribers >= 1，必存在可驱逐的非 pinned 注册；保留为防御性早退",
@@ -142,7 +142,7 @@
     },
     {
       "file": "src/core/store/StoreNotifier.ts",
-      "line": 184,
+      "line": 189,
       "metric": "branches",
       "kind": "unreachable",
       "reason": "_enforceLimit 的 target === undefined 早退：额度只统计非 pinned 注册，触顶时非 pinned 注册数 >= maxSubscribers >= 1，必存在可驱逐的非 pinned 注册；保留为防御性早退",
@@ -150,7 +150,7 @@
     },
     {
       "file": "src/core/store/StoreNotifier.ts",
-      "line": 213,
+      "line": 218,
       "metric": "statements",
       "kind": "unreachable",
       "reason": "_oldestUnpinned 末尾的兜底 return undefined：同 184 行的调用前提，遍历必然命中非 pinned 注册；类型上需要该返回，运行时不可达",

@@ -36,6 +36,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
   （此前是 `store.getState is not a function`）；同步更正 skill 文档与 API.md 的表述。
 - 监听器（含同步模式的映射更新器）抛错经 `onError` 上报时现在带 `source='notify'`；API.md 的 source
   枚举补全 `'subscribe'` / `'restore'` 与钩子名。
+- `notify.async` 下监听器内无条件写入不再形成无界微任务循环：最多连续 8 轮，超出经
+  `onError('notify')` 上报并丢弃该轮。
 
 ## [0.1.0] - 2026-10-28
 

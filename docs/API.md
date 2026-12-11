@@ -220,7 +220,8 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
   会按变更计数去重同步段/结算的补发，但不阻止 `await` 之后写入的即时通知。
 - **事务外的 `this.state` 写入**（`await` 续段、`setTimeout` / `wx.request({ success })` 等回调式续段）：
   与 `this.setState` 同口径即时通知。
-- **`notify.async=true`**：同一 tick 内多次通知合并为一次微任务；`destroy` 取消待发通知。
+- **`notify.async=true`**：同一 tick 内多次通知合并为一次微任务；`destroy` 取消待发通知；
+  监听器内无条件写入续排的通知最多连续 8 轮，超出经 `onError('notify')` 上报并丢弃该轮。
 - **`notify.clone`**：默认 `false`——全部订阅者只读时零拷贝（载荷是只读保护代理）；存在可写订阅者时
   这次通知的拷贝，只读注册共用一份、可写注册各一份。`true` 时强制深拷贝，规则同上。
 - **订阅**：同一函数注册 N 次就通知 N 次，每个退订句柄只抵消自己那份；默认上限 50，触顶

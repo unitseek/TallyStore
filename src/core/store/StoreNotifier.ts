@@ -10,6 +10,9 @@ import { deepCloneState, isProduction } from './utils.js'
  */
 const MAX_NOTIFY_DEPTH = 8
 
+/** 异步通知链的连续轮次上限：监听器内无条件写入续排的微任务最多连续 8 轮 */
+const MAX_ASYNC_CHAIN_ROUNDS = 8
+
 /** 订阅者被驱逐时交给宿主的信息 */
 export interface SubscriberEvictionInfo<S extends State = State> {
   listener: StateListener<S>
@@ -79,6 +82,8 @@ export class StoreNotifier<S extends State = State> {
   private _notifying = false
   private _notifyDepth = 0
   private _asyncPending = false
+  /** 异步模式下由监听器内写入续排的连续通知轮数（外部写入归零） */
+  private _asyncChain = 0
   private _destroyed = false
 
   constructor(options: StoreNotifierOptions<S>) {
@@ -270,6 +275,34 @@ export class StoreNotifier<S extends State = State> {
       return
     }
     if (this._asyncPending) return
+    // 监听器内的写入（通知分发中）续排的微任务计入链长：异步模式下 notifyNow 返回时深度已归零，
+    // 同步深度护栏管不到；无界微任务循环会饿死定时器与 I/O，且没有任何上报
+    if (this._notifying) {
+      this._asyncChain += 1
+      if (this._asyncChain > MAX_ASYNC_CHAIN_ROUNDS) {
+        this._asyncChain = 0
+        const error = new Error(
+          '[TallyStore][' +
+            this._storeName +
+            '] Notification reentry chain exceeded ' +
+            MAX_ASYNC_CHAIN_ROUNDS +
+            ' rounds in async mode; this notify round was dropped. Check for unconditional writes inside state listeners.',
+        )
+        if (!isProduction()) console.error('[TallyStore] Notification reentry chain exceeded:', error)
+        try {
+          if (this._onAsyncNotifyError) {
+            this._onAsyncNotifyError(error)
+          } else {
+            console.error('[TallyStore] Error in async notify:', error)
+          }
+        } catch (reportError) {
+          console.error('[TallyStore] Error in async notify error reporter:', reportError)
+        }
+        return
+      }
+    } else {
+      this._asyncChain = 0
+    }
     this._asyncPending = true
     Promise.resolve().then(() => {
       this._asyncPending = false
@@ -374,6 +407,7 @@ export class StoreNotifier<S extends State = State> {
     this._pinnedCount = 0
     this._destroyed = true
     this._asyncPending = false
+    this._asyncChain = 0
     this._dirtyKeys.clear()
     this._deferredDirtyKeys.clear()
   }

@@ -43,6 +43,7 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - `Store` 类签名的 `subscribe` 补上 `pinned` 选项（此前只有 `Store` 接口签名有，`createStore`
   返回的类类型不接受该选项；由新增的发布声明消费者视角类型检查发现）。
 - 类型化数组的 mutator（`set` / `fill` / `sort` / `reverse` / `copyWithin`）纳入状态保护：此前经方法调用可静默改写裸状态。
+- 浅保护下根为类实例 / 类型化数组时方法未绑定原始接收者（`#private` / 内部槽位访问抛 `TypeError`）：现在与深保护同口径。
 
 ## [0.1.0] - 2026-10-28
 

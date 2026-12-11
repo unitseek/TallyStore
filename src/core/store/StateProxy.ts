@@ -340,6 +340,11 @@ export class StateProxyManager<S extends State = State> {
     const proxy = new Proxy(target, {
       get(obj: T, key: string | symbol): unknown {
         const value = (obj as Record<string | symbol, unknown>)[key]
+        // 函数值与深保护同口径：非普通实例（类实例 / 类型化数组）的方法绑定原始接收者，
+        // 否则 #private / 内部槽位在 this=代理 时抛 TypeError；类型化数组 mutator 同样拦截
+        if (typeof value === 'function') {
+          return self._bindMethod(obj as object, key, value, path)
+        }
         return self._readShallowChild(obj as object, key, value, path, Array.isArray(target))
       },
       // 浅保护包装的若是数组，索引路径与深保护保持同一口径（[0] 而不是 0）

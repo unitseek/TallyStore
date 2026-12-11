@@ -1438,3 +1438,61 @@ describe('StateProxyManager · 类型化数组 mutator 拦截', () => {
     }
   })
 })
+
+describe('StateProxyManager · 浅保护方法绑定', () => {
+  class Foo {
+    #x = 1
+    n = 0
+    m(): number {
+      return this.#x
+    }
+    bump(): void {
+      this.n += 1
+    }
+  }
+
+  it('浅保护根为类实例：方法绑定原始接收者，#private 可读（修复前抛 TypeError）', () => {
+    const { manager } = makeHarness({ deep: false })
+    const root = new Foo()
+    const proxy = manager.createStateProxy(root as unknown as AnyRecord, '')
+    expect(proxy.m()).toBe(1)
+  })
+
+  it('深保护同用例回归', () => {
+    const { manager } = makeHarness({ deep: true })
+    const root = new Foo()
+    const proxy = manager.createStateProxy(root as unknown as AnyRecord, '')
+    expect(proxy.m()).toBe(1)
+  })
+
+  it('浅保护根为纯对象：方法不绑定（this 仍是代理），方法体内写入仍被拦截', () => {
+    const { manager } = makeHarness({ deep: false })
+    const root = {
+      n: 0,
+      bump() {
+        this.n += 1
+      },
+    }
+    const proxy = manager.createStateProxy(root, '')
+    expect(() => proxy.bump()).toThrow(/Direct mutation of state "n"/)
+    expect(root.n).toBe(0)
+  })
+
+  it('浅保护根为类实例：属性写入仍被拦截，方法调用绑定原始接收者', () => {
+    const { manager } = makeHarness({ deep: false })
+    const root = new Foo()
+    const proxy = manager.createStateProxy(root as unknown as AnyRecord, '')
+    expect(() => {
+      proxy.n = 5
+    }).toThrow(/Direct mutation of state "n"/)
+    expect(root.n).toBe(0)
+  })
+
+  it('浅保护根为类型化数组：mutator 同样被拦截', () => {
+    const { manager } = makeHarness({ deep: false })
+    const root = new Uint8Array([1, 2])
+    const proxy = manager.createStateProxy(root as unknown as AnyRecord, '')
+    expect(() => proxy.fill(7)).toThrow(/Direct mutation of state "<root>"[\s\S]*Operation: fill/)
+    expect(Array.from(root)).toEqual([1, 2])
+  })
+})

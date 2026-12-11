@@ -118,7 +118,8 @@ describe(' 发布元数据校验（check-release-metadata.mjs）', () => {
     const result = runMetadata(root)
     expect(result.status).toBe(0)
     expect(result.result.ok).toBe(true)
-    expect(result.result.version).toBe('0.1.0')
+    // 版本号随发布递增：与仓库根 package.json 比对，避免每次发版都要改测试
+    expect(result.result.version).toBe((JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string }).version)
     expect(result.result.tag).toBeNull()
     expect(result.result.warnings.length).toBeGreaterThanOrEqual(1)
     expect(result.result.warnings.join(' ')).toContain('--tag')

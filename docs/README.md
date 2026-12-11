@@ -35,6 +35,7 @@
 | [ISSUE-TRIAGE](./ISSUE-TRIAGE.md)                     | 问题分级、响应时效、支持窗口与 EOL       |
 | [双渲染器冒烟](./quality/dual-renderer-smoke.md)      | DevTools/真机 × WebView/Skyline 记录模板 |
 | [版本化文档](./versions/README.md)                    | 按 minor 归档的文档入口与旧版快照规则    |
+| [v0.2 版本化文档](./versions/v0.2/README.md)          | v0.2 文档入口、变更/迁移摘要与 tag 快照  |
 | [v0.1 版本化文档](./versions/v0.1/README.md)          | v0.1 文档入口与 Git tag 快照说明         |
 | [CODE_OF_CONDUCT](../CODE_OF_CONDUCT.md)              | 社区行为准则                             |
 

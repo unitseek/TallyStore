@@ -6,7 +6,7 @@ TallyStore 是一个只面向原生微信小程序的状态管理库：零运行
 [![CI](https://github.com/unitseek/TallyStore/actions/workflows/ci.yml/badge.svg)](https://github.com/unitseek/TallyStore/actions/workflows/ci.yml)
 [![license](https://img.shields.io/npm/l/@unitseek/tallystore.svg)](./LICENSE)
 
-当前 **v0.1.0** · 微信「构建 npm」直接用 · 仅原生小程序 · MIT
+当前 **v0.2.0** · 微信「构建 npm」直接用 · 仅原生小程序 · MIT
 
 ## 它解决什么
 

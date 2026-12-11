@@ -8,3 +8,5 @@ allowBuilds:
   '@parcel/watcher': true
   unrs-resolver: true
 nodeLinker: hoisted
+overrides:
+  cross-spawn: ^7.1.1

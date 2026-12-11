@@ -1,6 +1,6 @@
 ---
 name: tallystore
-description: 原生微信小程序状态管理库 TallyStore（@unitseek/tallystore，v0.1.0）的使用指南。当需要编写、修改或审查使用 TallyStore 的代码——创建 Store、定义 actions/getters、接入小程序 Page/Component/App、使用持久化、日志或指标插件，处理异步竞态或状态重置——时使用。触发条件：代码里已出现 createStore/withPageStore/persistencePlugin 等调用，或用户点名要用 TallyStore。
+description: 原生微信小程序状态管理库 TallyStore（@unitseek/tallystore，v0.2.0）的使用指南。当需要编写、修改或审查使用 TallyStore 的代码——创建 Store、定义 actions/getters、接入小程序 Page/Component/App、使用持久化、日志或指标插件，处理异步竞态或状态重置——时使用。触发条件：代码里已出现 createStore/withPageStore/persistencePlugin 等调用，或用户点名要用 TallyStore。
 ---
 
 # TallyStore 使用指南

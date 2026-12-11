@@ -1,6 +1,6 @@
 {
   "name": "@unitseek/tallystore",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "原生微信小程序状态管理库：Store + 页面/组件/App 集成 + 持久化，零运行时依赖",
   "type": "module",
   "miniprogram": "dist-weapp",
@@ -70,12 +70,12 @@
   "packageManager": "pnpm@12.11.2",
   "repository": {
     "type": "git",
-    "url": "https://github.com/unitseek/TallyStore.git"
+    "url": "https://github.com/unitseek/tallystore.git"
   },
   "bugs": {
-    "url": "https://github.com/unitseek/TallyStore/issues"
+    "url": "https://github.com/unitseek/tallystore/issues"
   },
-  "homepage": "https://github.com/unitseek/TallyStore#readme",
+  "homepage": "https://github.com/unitseek/tallystore#readme",
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "24.8.1",

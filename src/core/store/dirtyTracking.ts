@@ -23,6 +23,22 @@ const AMBIGUOUS = Symbol('tallystore.ambiguous')
 type OwnerKey = string | symbol
 type OwnerMark = OwnerKey | typeof ROOT_MARK | typeof AMBIGUOUS
 
+/**
+ * 两个数据描述符的值与三个标志都相同时视为无变化。
+ * 标志缺省（未指定）时保守按「不相等」处理：宁可多报一次，不可漏报。
+ */
+function isSameDataDescriptor(before: PropertyDescriptor | undefined, next: PropertyDescriptor): boolean {
+  return (
+    before !== undefined &&
+    'value' in before &&
+    'value' in next &&
+    Object.is(before.value, next.value) &&
+    before.writable === next.writable &&
+    before.enumerable === next.enumerable &&
+    before.configurable === next.configurable
+  )
+}
+
 export function createDirtyTrackingCache(): DirtyTrackingCache {
   return { proxies: new WeakMap(), targets: new WeakMap(), owners: new WeakMap() }
 }
@@ -179,8 +195,11 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
       },
       set(obj, key, next) {
         const value = deepUnwrap(next)
+        // 等值写入不算变更：与 setState / $patch 的 Object.is 短路同口径，
+        // 否则 onlyOnChange 会被「重置为同值」的写入误触发。访问器 / 继承属性无法判定等值，照常上报
+        const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.set(obj, key, value)
-        if (success) {
+        if (success && !(before !== undefined && 'value' in before && Object.is(before.value, value))) {
           // 任意层级的赋值都可能引入新别名：根级用本次键，嵌套层级用持有者的归属键。
           // 与既有归属冲突时标记 ambiguous，之后经共享对象的写入保守上报全部顶层键（宁多报，不漏报）
           if (isObject(value)) {
@@ -191,14 +210,17 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       deleteProperty(obj, key) {
+        // 删除不存在的键（含继承属性）没有效果，不算变更
+        const had = Object.prototype.hasOwnProperty.call(obj, key)
         const success = Reflect.deleteProperty(obj, key)
-        if (success) report(obj, key)
+        if (success && had) report(obj, key)
         return success
       },
       defineProperty(obj, key, descriptor) {
         const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
+        const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.defineProperty(obj, key, normalized)
-        if (success) report(obj, key)
+        if (success && !isSameDataDescriptor(before, normalized)) report(obj, key)
         return success
       },
       setPrototypeOf(obj, proto) {
@@ -261,8 +283,11 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
             const rawValue = deepUnwrap(value)
             markAssigned(obj, rawKey)
             markAssigned(obj, rawValue)
+            // 同键同值不算变更（与对象属性写入的等值短路同口径）
+            const had = obj.has(rawKey)
+            const previous = had ? obj.get(rawKey) : undefined
             obj.set(rawKey, rawValue)
-            report(obj)
+            if (!(had && Object.is(previous, rawValue))) report(obj)
             return proxy
           }
           methods.set(key, { fn })
@@ -272,8 +297,10 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
           const fn = (value: unknown) => {
             const rawValue = deepUnwrap(value)
             markAssigned(obj, rawValue)
+            // 已存在的成员再 add 一次不算变更
+            const had = obj.has(rawValue)
             obj.add(rawValue)
-            report(obj)
+            if (!had) report(obj)
             return proxy
           }
           methods.set(key, { fn })
@@ -350,24 +377,27 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return bound
       },
       set(obj, key, next) {
-        // 集合自定义属性写入此前完全逃逸脏跟踪：值递归解包后落库并上报
+        // 集合自定义属性写入此前完全逃逸脏跟踪：值递归解包后落库并上报（等值写入不上报）
         const value = deepUnwrap(next)
+        const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.set(obj, key, value)
-        if (success) {
+        if (success && !(before !== undefined && 'value' in before && Object.is(before.value, value))) {
           markAssigned(obj, value)
           report(obj, key)
         }
         return success
       },
       deleteProperty(obj, key) {
+        const had = Object.prototype.hasOwnProperty.call(obj, key)
         const success = Reflect.deleteProperty(obj, key)
-        if (success) report(obj, key)
+        if (success && had) report(obj, key)
         return success
       },
       defineProperty(obj, key, descriptor) {
         const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
+        const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.defineProperty(obj, key, normalized)
-        if (success) report(obj, key)
+        if (success && !isSameDataDescriptor(before, normalized)) report(obj, key)
         return success
       },
       setPrototypeOf(obj, proto) {

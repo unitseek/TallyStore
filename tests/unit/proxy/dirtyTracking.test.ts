@@ -431,7 +431,8 @@ describe('dirtyTracking · 属性操作细节', () => {
     expect(state.obj).toBeUndefined()
     expect(Reflect.deleteProperty(proxy, 'prim')).toBe(true)
     expect(Reflect.deleteProperty(proxy, 'missing')).toBe(true)
-    expect(mutations.length).toBe(3)
+    // 删除不存在的键没有效果，不算变更（与等值写入同口径）
+    expect(mutations.length).toBe(2)
   })
 
   it('删除不可配置属性返回 false 且不上报', () => {
@@ -1046,5 +1047,89 @@ describe('dirtyTracking · 原型 / 可扩展性 / 描述符写入归因', () =>
     expect(Reflect.preventExtensions(proxy.obj)).toBe(false)
     expect(Reflect.preventExtensions(proxy.bag)).toBe(false)
     expect(mutations).toEqual([])
+  })
+})
+
+describe('dirtyTracking · 等值写入与无效删除不上报', () => {
+  it('等值原始值赋值不上报（Object.is 相同，含 NaN）', () => {
+    const { proxy, mutations } = makeHarness({ n: 0, s: 'x', nan: NaN })
+    proxy.n = 0
+    proxy.s = 'x'
+    proxy.nan = NaN
+    expect(mutations).toEqual([])
+  })
+
+  it('同一对象引用重新赋值不上报', () => {
+    const obj = { v: 1 }
+    const { proxy, mutations } = makeHarness({ a: obj })
+    proxy.a = obj
+    expect(mutations).toEqual([])
+  })
+
+  it('值确实变化时照常上报', () => {
+    const { proxy, mutations } = makeHarness({ n: 0 })
+    proxy.n = 1
+    expect(mutations).toEqual([['n']])
+  })
+
+  it('访问器属性与继承属性赋值照常上报（无法判定等值）', () => {
+    const state: AnyRecord = Object.create({ inherited: 1 })
+    Object.defineProperty(state, 'acc', { get: () => 1, set: () => undefined, configurable: true })
+    const { proxy, mutations } = makeHarness(state)
+    proxy.acc = 1
+    proxy.inherited = 1
+    expect(mutations).toEqual([['acc'], ['inherited']])
+  })
+
+  it('删除不存在的键（含继承属性）不上报；删除存在的键照常上报', () => {
+    const { state, proxy, mutations } = makeHarness({ a: 1 })
+    delete proxy.missing
+    // 继承属性：Reflect.deleteProperty 返回 true 但没有效果（用 Reflect 避免 delete 作用于非可选属性的类型报错）
+    expect(Reflect.deleteProperty(proxy, 'toString')).toBe(true)
+    expect(mutations).toEqual([])
+    delete proxy.a
+    expect(state).toEqual({})
+    expect(mutations).toEqual([['a']])
+  })
+
+  it('defineProperty 写入相同值与相同标志不上报；标志或值变化照常上报', () => {
+    const { proxy, mutations } = makeHarness({ n: 0 })
+    Object.defineProperty(proxy, 'n', { value: 0, writable: true, enumerable: true, configurable: true })
+    expect(mutations).toEqual([])
+    Object.defineProperty(proxy, 'n', { value: 0, writable: false, enumerable: true, configurable: true })
+    Object.defineProperty(proxy, 'n', { value: 1, writable: false, enumerable: true, configurable: true })
+    expect(mutations).toEqual([['n'], ['n']])
+  })
+
+  it('Map.set 同键同值不上报；值变化或新键照常上报', () => {
+    const { proxy, mutations } = makeHarness({ m: new Map<string, number>([['k', 1]]) })
+    proxy.m.set('k', 1)
+    expect(mutations).toEqual([])
+    proxy.m.set('k', 2)
+    proxy.m.set('new', 1)
+    expect(mutations).toEqual([['m'], ['m']])
+  })
+
+  it('Map.delete 不存在的键不上报（回归）', () => {
+    const { proxy, mutations } = makeHarness({ m: new Map<string, number>([['k', 1]]) })
+    proxy.m.delete('missing')
+    expect(mutations).toEqual([])
+  })
+
+  it('Set.add 已存在成员不上报；新成员照常上报', () => {
+    const { proxy, mutations } = makeHarness({ s: new Set([1]) })
+    proxy.s.add(1)
+    expect(mutations).toEqual([])
+    proxy.s.add(2)
+    expect(mutations).toEqual([['s']])
+  })
+
+  it('集合自定义属性：等值写入与删除不存在的键不上报', () => {
+    const { proxy, mutations } = makeHarness({ m: new Map<string, number>() })
+    proxy.m.meta = 1
+    expect(mutations).toHaveLength(1)
+    proxy.m.meta = 1
+    delete proxy.m.missing
+    expect(mutations).toHaveLength(1)
   })
 })

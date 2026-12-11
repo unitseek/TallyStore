@@ -224,6 +224,8 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
   `console.error`，生产期经 `onError` 上报。
 - **脏键**：`isStateKeyDirty(key)` 在同步监听器内读取有效，通知结束清空；同一对象经多条路径
   可达（别名）时保守标脏全部顶层键；`$replaceState` 把被替换掉的旧键一并标脏。
+- **等值写入不算变更**：`setState` / `$patch` / action 内的 `this.state` 三种形态一致——写入与当前值
+  `Object.is` 相同的值、删除不存在的键、`Map.set` 同键同值、`Set.add` 已存在成员都不标脏、不通知。
 
 ## 钩子
 

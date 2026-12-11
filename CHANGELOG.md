@@ -15,6 +15,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - `this.state` 写入在 dispatch 同步事务之外（`await` 续段、回调式续段）不再调度通知的问题：
   现在与 `this.setState` 同口径即时通知（F-2 方案 A）。
 - `$patch` 就地深合并时，引用同一对象的其它顶层键未标脏（集成层按脏键过滤会漏 `setData`）。
+- action 内 `this.state` 的等值写入（`Object.is` 相同）、删除不存在的键、`Map.set` 同键同值、
+  `Set.add` 已存在成员不再被计为变更：`notify.onlyOnChange` 与脏键过滤不再被误触发。
 
 ## [0.1.0] - 2026-10-28
 

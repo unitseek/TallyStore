@@ -1050,3 +1050,37 @@ describe('$patch 别名标脏', () => {
     store.destroy()
   })
 })
+
+describe('等值写入不算变更（onlyOnChange）', () => {
+  it('this.state / setState / $patch 的等值写入都不通知；真实变化通知一次', () => {
+    const store = createStore({
+      name: 'm3-only-on-change',
+      state: () => ({ count: 0, obj: { v: 1 } }),
+      notify: { onlyOnChange: true },
+      actions: {
+        sameState() {
+          this.state.count = 0
+        },
+        sameObject() {
+          this.state.obj = this.getState().obj
+        },
+        sameSet() {
+          this.setState('count', 0)
+        },
+        real() {
+          this.state.count = 1
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    store.dispatch('sameState')
+    store.dispatch('sameObject')
+    store.dispatch('sameSet')
+    store.$patch({ count: 0 })
+    expect(listener).not.toHaveBeenCalled()
+    store.dispatch('real')
+    expect(listener).toHaveBeenCalledTimes(1)
+    store.destroy()
+  })
+})

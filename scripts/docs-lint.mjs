@@ -7,7 +7,8 @@
  * - UTF-8 无 BOM；换行不混用且统一 LF（.gitattributes: eol=lf）；文件末尾有换行；
  * - 每个 md 恰好一个 H1（跳过代码围栏）；标题层级不跳级；
  * - 管道表列数一致（支持 Markdown 转义的竖线）；
- * - 相对链接可解析（跳过 http(s)/mailto/锚点）；
+ * - 相对链接可解析（跳过 http(s)/mailto/锚点）；畸形链接（无法解码）与越出 ROOT 的链接记 ERROR
+ *   （两条 governance 跨仓链接豁免，见 ALLOWED_OUT_OF_ROOT）；
  * - 0 字节 md、未命名/新建文件；
  * - docs/README.md 是否登记 docs/ 下全部 md（索引自述豁免；缺失记 WARN，待负责人决定）；
  * - 需求文档 docs/requirements/PRD.md：
@@ -25,6 +26,12 @@ const ROOT = path.resolve(ri >= 0 ? argv[ri + 1] : process.cwd())
 const BT = String.fromCharCode(96)
 const IGN = new Set(['.git', 'node_modules', 'target', 'coverage', 'dist-weapp', 'site', '.agents', 'skills', '.release', 'wiki'])
 const REQ = 'docs/requirements/PRD.md'
+/**
+ * 已知跨仓依赖（D11 过渡）：AGENTS.md 指向同级 governance 仓的两条规范链接。
+ * 独立 checkout / CI 没有该目录，按「越出仓库根」放行而不是死链；归属待 F-9b 裁决（改外链 URL 或由 governance 提供可访问地址）。
+ * 键是链接解析结果相对 ROOT 的路径，因此从任意层级指向同一位置都命中。
+ */
+const ALLOWED_OUT_OF_ROOT = new Set(['../governance/docs/standards/code-documentation.md', '../governance/docs/standards/documentation.md'])
 const E = []
 const W = []
 const S = { files: 0, tables: 0, links: 0 }
@@ -108,7 +115,21 @@ function checkFile(p) {
     if (h >= 0) g = g.slice(0, h)
     if (!g) continue
     S.links++
-    const target = path.resolve(path.dirname(p), decodeURIComponent(g))
+    let decoded
+    try {
+      decoded = decodeURIComponent(g)
+    } catch {
+      // 百分号序列不合法（如 100%.md）：此前直接抛 URIError 让整个门禁崩溃
+      err(rp + ': 畸形链接（无法解码） ' + m2[1])
+      continue
+    }
+    const target = path.resolve(path.dirname(p), decoded)
+    const outside = path.relative(ROOT, target).split(path.sep).join('/')
+    if (outside.startsWith('..') || path.isAbsolute(outside)) {
+      if (ALLOWED_OUT_OF_ROOT.has(outside)) continue
+      err(rp + ': 链接越出仓库根 ' + m2[1])
+      continue
+    }
     if (fs.existsSync(target)) continue
     err(rp + ': 死链 ' + m2[1])
   }
@@ -167,7 +188,7 @@ function main() {
   const fail = E.length > 0 || (strict && W.length > 0)
   console.log('docs-lint: ' + (fail ? 'FAIL' : 'PASS') + ' | 文件 ' + S.files + ' | 表格 ' + S.tables + ' | 相对链接 ' + S.links)
   for (const x of W) console.log('WARN  ' + x)
-  for (const x of E) console.log('ERROR ' + x)
+  for (const x of E) console.error('ERROR ' + x)
   console.log('结果：errors=' + E.length + ' warnings=' + W.length)
   process.exit(fail ? 1 : 0)
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 从 docs/ 生成 wiki/ 镜像（仅公开文档），零依赖。
- * 用法：node tools/sync-wiki.mjs --module <module-dir> [--check] [--list]
+ * 用法：node tools/sync-wiki.mjs --module <module-dir> [--check] [--list] [--allow-empty]
  * 公开范围：README、requirements/PRD|RFC、guides/、reference/、architecture/ 与根级用户文档。
  * wiki/ 是生成物，禁止手改；源始终是 docs/。
  */
@@ -31,6 +31,11 @@ function walk(dir, out = []) {
   return out;
 }
 const files = walk(DOCS).sort().filter((p) => isPublic(path.relative(DOCS, p).split(path.sep).join('/')));
+// 0 个公开页面时只生成 Home.md：此前 exit 0，发布流水线会把空镜像推上 wiki。必须显式 --allow-empty 才放行。
+if (files.length === 0 && !args.includes('--allow-empty')) {
+  console.error('sync-wiki: 0 个公开页面（docs/ 下没有匹配白名单的 md），拒绝生成空镜像；确认无误请加 --allow-empty');
+  process.exit(1);
+}
 const used = new Set();
 const pageOf = new Map();
 function pageName(rel) {

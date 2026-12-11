@@ -101,17 +101,19 @@ const persistenceOptions: PersistenceOptions<DemoState> = {
 const keyFn: Equal<NonNullable<typeof persistenceOptions.key>, string | ((storeName: string) => string)> = true
 void keyFn
 
-// 负向：schemaVersion 类型、filter 返回类型、storage 契约
+// 负向：schemaVersion 类型、filter 返回类型、validate、storage 契约、migrations 返回类型
+// 每行只保留一处违规（filter 用合法的 false 占位）：否则「缺 filter」会先报错，下面的 ts-expect-error
+// 恒成立，类型退化（schemaVersion 放宽等）就不会再被 typecheck:tests 捕获
 // @ts-expect-error schemaVersion 必须是 number
-const badSchemaVersion: PersistenceOptions<DemoState> = { schemaVersion: '2' }
+const badSchemaVersion: PersistenceOptions<DemoState> = { filter: false, schemaVersion: '2' }
 // @ts-expect-error filter 必须返回 Partial<DemoState>
 const badFilter: PersistenceOptions<DemoState> = { filter: () => 1 }
 // @ts-expect-error validate 必须返回 boolean
-const badValidate: PersistenceOptions<DemoState> = { validate: () => 'yes' }
+const badValidate: PersistenceOptions<DemoState> = { filter: false, validate: () => 'yes' }
 // @ts-expect-error StorageBackend 必须实现 removeItem
-const badStorage: PersistenceOptions<DemoState> = { storage: { getItem: () => null, setItem: () => undefined } }
+const badStorage: PersistenceOptions<DemoState> = { filter: false, storage: { getItem: () => null, setItem: () => undefined } }
 // @ts-expect-error migrations 必须返回普通对象（不得为 Promise）
-const badMigrations: PersistenceOptions<DemoState> = { migrations: { 2: async (data) => data } }
+const badMigrations: PersistenceOptions<DemoState> = { filter: false, migrations: { 2: async (data) => data } }
 void badSchemaVersion
 void badFilter
 void badValidate

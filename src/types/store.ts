@@ -180,7 +180,7 @@ export interface Store<S extends State = State, A extends Actions = Actions, G e
   /** 已声明的 getter 名列表（装饰期映射校验用） */
   getterNames(): string[]
 
-  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean }): () => void
+  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean; pinned?: boolean }): () => void
   /** 当前在册订阅数（含同一监听器的多份注册； 压测与诊断用） */
   getSubscriptionCount(): number
   use(plugin: Plugin<NoInfer<S>> | Plugin<State>): () => void

@@ -63,10 +63,12 @@ export class StoreNotifier<S extends State = State> {
   private readonly _onAsyncNotifyError?: (error: unknown) => void
   private readonly _onNotified?: (listeners: number) => void
 
-  /** 监听器 → 每份注册的 readOnly 标记 */
-  private readonly _listeners: Map<StateListener<S>, { registrations: Map<object, boolean> }> = new Map()
+  /** 监听器 → 每份注册的 readOnly / pinned 标记 */
+  private readonly _listeners: Map<StateListener<S>, { registrations: Map<object, { readOnly: boolean; pinned: boolean }> }> = new Map()
   private _writableCount = 0
   private _totalCount = 0
+  /** pinned 注册数：pinned 订阅（插件）不占 maxSubscribers 额度、永远不被驱逐 */
+  private _pinnedCount = 0
 
   private _mutationCount = 0
   private _lastNotifiedMutationCount = 0
@@ -120,7 +122,7 @@ export class StoreNotifier<S extends State = State> {
   }
 
   /** 注册监听器，返回幂等的退订函数 */
-  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean }): () => void {
+  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean; pinned?: boolean }): () => void {
     const registration = this.add(listener, options)
     let consumed = false
     return () => {
@@ -130,23 +132,26 @@ export class StoreNotifier<S extends State = State> {
     }
   }
 
-  private add(listener: StateListener<S>, options?: { readOnly?: boolean }): object {
+  private add(listener: StateListener<S>, options?: { readOnly?: boolean; pinned?: boolean }): object {
     if (this._destroyed) {
       throw new Error('[TallyStore] Cannot call subscribe on a destroyed Store')
     }
     const registration = {}
     const readOnly = options?.readOnly === true
-    if (this._totalCount >= this._maxSubscribers) {
+    const pinned = options?.pinned === true
+    // 额度只统计非 pinned 注册：pinned 订阅（插件）不占额度，也不触发驱逐
+    if (!pinned && this._totalCount - this._pinnedCount >= this._maxSubscribers) {
       this._enforceLimit(listener)
     }
     const existing = this._listeners.get(listener)
     if (existing !== undefined) {
-      existing.registrations.set(registration, readOnly)
+      existing.registrations.set(registration, { readOnly, pinned })
     } else {
-      this._listeners.set(listener, { registrations: new Map([[registration, readOnly]]) })
+      this._listeners.set(listener, { registrations: new Map([[registration, { readOnly, pinned }]]) })
     }
     this._totalCount += 1
     if (!readOnly) this._writableCount += 1
+    if (pinned) this._pinnedCount += 1
     return registration
   }
 
@@ -155,10 +160,11 @@ export class StoreNotifier<S extends State = State> {
     if (entry === undefined) return false
     const token = registration ?? entry.registrations.keys().next().value
     if (token === undefined || !entry.registrations.has(token)) return false
-    const readOnly = entry.registrations.get(token) === true
+    const flags = entry.registrations.get(token) as { readOnly: boolean; pinned: boolean }
     entry.registrations.delete(token)
     this._totalCount -= 1
-    if (!readOnly) this._writableCount -= 1
+    if (!flags.readOnly) this._writableCount -= 1
+    if (flags.pinned) this._pinnedCount -= 1
     if (entry.registrations.size === 0) this._listeners.delete(listener)
     return true
   }
@@ -173,9 +179,11 @@ export class StoreNotifier<S extends State = State> {
           '). Unsubscribe unused listeners or increase maxSubscribers.',
       )
     }
-    const selfDuplicated = this._listeners.has(listener)
-    // 调用前提：totalCount >= maxSubscribers 且 maxSubscribers >= 1（构造期已收敛），监听器表必然非空
-    const evicted = (selfDuplicated ? listener : this._listeners.keys().next().value) as StateListener<S>
+    // 调用前提：非 pinned 注册数 >= maxSubscribers >= 1（构造期已收敛），必存在非 pinned 注册
+    const target = this._oldestUnpinned(listener)
+    if (target === undefined) return
+    const evicted = target.listener
+    const selfDuplicated = evicted === listener
     if (!isProduction()) {
       // 嵌套 ternary 拆平：告警文案分支多，平铺更易读
       const detail = selfDuplicated
@@ -183,8 +191,26 @@ export class StoreNotifier<S extends State = State> {
         : '，已驱逐最早的监听器 ' + (evicted.name || '(匿名函数)') + ' 的一份注册'
       console.warn('[TallyStore][' + this._storeName + '] 订阅者数量已达到上限(' + this._maxSubscribers + ')' + detail)
     }
-    this.delete(evicted)
+    this.delete(evicted, target.token)
     this._reportEviction(evicted)
+  }
+
+  /** 最早的非 pinned 注册：先看本次监听器自身（重复订阅不波及他人），再按监听器插入序全局查找 */
+  private _oldestUnpinned(listener: StateListener<S>): { listener: StateListener<S>; token: object } | undefined {
+    const firstUnpinned = (entry: { registrations: Map<object, { readOnly: boolean; pinned: boolean }> } | undefined): object | undefined => {
+      if (entry === undefined) return undefined
+      for (const [token, flags] of entry.registrations) {
+        if (!flags.pinned) return token
+      }
+      return undefined
+    }
+    const own = firstUnpinned(this._listeners.get(listener))
+    if (own !== undefined) return { listener, token: own }
+    for (const [candidate, entry] of this._listeners) {
+      const token = firstUnpinned(entry)
+      if (token !== undefined) return { listener: candidate, token }
+    }
+    return undefined
   }
 
   private _reportEviction(listener: StateListener<S>): void {
@@ -315,9 +341,9 @@ export class StoreNotifier<S extends State = State> {
     const listeners: Array<StateListener<S>> = []
     const payloads: S[] = []
     this._listeners.forEach((entry, listener) => {
-      for (const readOnly of entry.registrations.values()) {
+      for (const flags of entry.registrations.values()) {
         listeners.push(listener)
-        payloads.push(cloneOnNotify && !readOnly ? deepCloneState(state) : sharedPayload)
+        payloads.push(cloneOnNotify && !flags.readOnly ? deepCloneState(state) : sharedPayload)
       }
     })
     for (let i = 0; i < listeners.length; i++) {
@@ -345,6 +371,7 @@ export class StoreNotifier<S extends State = State> {
     this._listeners.clear()
     this._writableCount = 0
     this._totalCount = 0
+    this._pinnedCount = 0
     this._destroyed = true
     this._asyncPending = false
     this._dirtyKeys.clear()

@@ -77,7 +77,7 @@ const store = createStore({
 | `stateProtection.enabled`           | `true`             | `store.state` 是否返回只读保护代理                              |
 | `stateProtection.deep`              | `true`             | 是否递归保护嵌套对象与集合成员                                  |
 | `stateProtection.productionHandler` | `'warn'`           | 生产期非法直写：`'error' \| 'warn' \| 'silent'`；开发期始终抛错 |
-| `subscription.maxSubscribers`       | `50`               | 订阅者上限；非有限值回退 50，`≤0` 归一为 1                      |
+| `subscription.maxSubscribers`       | `50`               | 非 pinned 订阅者上限；非有限值回退 50，`≤0` 归一为 1            |
 | `subscription.onLimit`              | `'evict-oldest'`   | 触顶策略：`'evict-oldest' \| 'throw'`                           |
 | `notify.clone`                      | `false`            | 是否强制深拷贝通知载荷                                          |
 | `notify.onlyOnChange`               | `false`            | 仅状态实际变化时通知                                            |
@@ -194,7 +194,8 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
 - `dispatch(name, ...args): R`：按名调用 action；未知 action 抛 `TallyStoreError`
 - `getter(name): R`：调用 getter，只接受一个参数；未知名字或执行失败抛 `TallyStoreError`
 - `getterNames(): string[]`：已声明的 getter 名列表（ 映射校验用）
-- `subscribe(listener, { readOnly? }): () => void`：订阅，返回退订函数
+- `subscribe(listener, { readOnly?, pinned? }): () => void`：订阅，返回退订函数；`pinned: true` 不占
+  `maxSubscribers` 额度、不被驱逐（插件用）
 - `getSubscriptionCount(): number`：当前在册订阅数（含同一监听器的多份注册； 压测与诊断）
 - `use(plugin): () => void`：安装插件并返回卸载函数；同一插件实例重复 `use()` 不重复安装，
   开发期告警；生产期经 `onError(INVALID_CONFIG, 'plugin')` 上报（不静默），仍返回等效卸载函数；
@@ -223,6 +224,7 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
   这次通知的拷贝，只读注册共用一份、可写注册各一份。`true` 时强制深拷贝，规则同上。
 - **订阅**：同一函数注册 N 次就通知 N 次，每个退订句柄只抵消自己那份；默认上限 50，触顶
   `evict-oldest` 驱逐最早注册并向 `onError` 发 `'subscribe'` 源事件，`throw` 则直接抛错。
+  上限只统计非 `pinned` 订阅：`pinned: true` 的订阅（插件）不占额度、永远不被驱逐。
 - **监听器**：签名 `(state) => void`，没有 `prevState`；单个监听器抛错被逐个隔离，开发期
   `console.error`，生产期经 `onError` 上报。
 - **脏键**：`isStateKeyDirty(key)` 在同步监听器内读取有效，通知结束清空；同一对象经多条路径

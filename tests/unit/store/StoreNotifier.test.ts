@@ -603,3 +603,72 @@ describe('StoreNotifier 生产模式分支', () => {
     }
   })
 })
+
+describe('StoreNotifier 订阅上限 · pinned 豁免', () => {
+  it('pinned 订阅不占额度：宿主订阅触顶时驱逐最早的宿主订阅，插件不受影响', () => {
+    const { notifier } = makeNotifier({ maxSubscribers: 2 })
+    const plugin = jest.fn()
+    const host1 = jest.fn()
+    const host2 = jest.fn()
+    const host3 = jest.fn()
+    notifier.subscribe(plugin, { readOnly: true, pinned: true })
+    notifier.subscribe(host1, { readOnly: true })
+    notifier.subscribe(host2, { readOnly: true })
+    notifier.subscribe(host3, { readOnly: true })
+    expect(notifier.size).toBe(3)
+    notifier.notifyNow()
+    expect(plugin).toHaveBeenCalledTimes(1)
+    expect(host1).not.toHaveBeenCalled()
+    expect(host2).toHaveBeenCalledTimes(1)
+    expect(host3).toHaveBeenCalledTimes(1)
+  })
+
+  it('全部 pinned：超额也不驱逐不抛错', () => {
+    const { notifier } = makeNotifier({ maxSubscribers: 1 })
+    const listeners = [jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn()]
+    for (const listener of listeners) notifier.subscribe(listener, { readOnly: true, pinned: true })
+    expect(notifier.size).toBe(5)
+    notifier.notifyNow()
+    for (const listener of listeners) expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('onLimit: throw：只对非 pinned 计数', () => {
+    const { notifier } = makeNotifier({ maxSubscribers: 1, onLimit: 'throw' })
+    notifier.subscribe(jest.fn(), { readOnly: true, pinned: true })
+    notifier.subscribe(jest.fn(), { readOnly: true })
+    expect(() => notifier.subscribe(jest.fn(), { readOnly: true })).toThrow(/Subscriber limit reached/)
+    expect(() => notifier.subscribe(jest.fn(), { readOnly: true, pinned: true })).not.toThrow()
+  })
+
+  it('驱逐事件仍上报，被驱逐的是宿主订阅', () => {
+    const onSubscriberEvicted = jest.fn()
+    const { notifier } = makeNotifier({ maxSubscribers: 1, onSubscriberEvicted })
+    const plugin = jest.fn()
+    const host = jest.fn()
+    notifier.subscribe(plugin, { readOnly: true, pinned: true })
+    notifier.subscribe(host, { readOnly: true })
+    notifier.subscribe(jest.fn(), { readOnly: true })
+    expect(onSubscriberEvicted).toHaveBeenCalledTimes(1)
+    expect(onSubscriberEvicted.mock.calls[0][0].listener).toBe(host)
+  })
+
+  it('pinned 监听器重复注册：两份都在册且不被驱逐', () => {
+    const { notifier } = makeNotifier({ maxSubscribers: 1 })
+    const plugin = jest.fn()
+    notifier.subscribe(plugin, { readOnly: true, pinned: true })
+    notifier.subscribe(plugin, { readOnly: true, pinned: true })
+    notifier.subscribe(jest.fn(), { readOnly: true })
+    notifier.notifyNow()
+    expect(plugin).toHaveBeenCalledTimes(2)
+  })
+
+  it('同一监听器先非 pinned 后 pinned：驱逐只动非 pinned 那份', () => {
+    const { notifier } = makeNotifier({ maxSubscribers: 1 })
+    const mixed = jest.fn()
+    notifier.subscribe(mixed, { readOnly: true })
+    notifier.subscribe(mixed, { readOnly: true, pinned: true })
+    notifier.subscribe(jest.fn(), { readOnly: true })
+    notifier.notifyNow()
+    expect(mixed).toHaveBeenCalledTimes(1)
+  })
+})

@@ -56,8 +56,9 @@ TallyStore 是原生微信小程序的状态管理库：Store + 三端集成 + �
    额外参数被忽略。要「依赖未变则复用」请在业务侧比较状态后自行缓存 →
    [`§3`](./references/core-semantics.md#3-getter)
 7. **订阅是引用计数，`maxSubscribers` 是硬上界**：同一函数注册 N 次就通知 N 次；默认上限 50。
-   ⚠️ 触顶时 `evict-oldest` 驱逐最早注册的那一份，而插件通常最先安装——`persistencePlugin` 被
-   驱逐后**写盘静默停止且没有报错**。长列表改单一页面级订阅，并把 `onError` 接进监控 →
+   上限只统计非 `pinned` 订阅：`pinned: true`（内置插件都用）不占额度、永远不被驱逐；触顶时
+   `evict-oldest` 驱逐最早的非 `pinned` 注册并向 `onError` 发 `'subscribe'` 源事件。长列表仍建议
+   改单一页面级订阅，并把 `onError` 接进监控 →
    [`§2`](./references/core-semantics.md#2-订阅与通知)
 8. **体积**：入口分层不改上传字节；不引入的入口只是不执行。主包额度紧张时只能把
    `miniprogram_npm` 输出位置挪进分包（`packNpmManually` + `miniprogramNpmDistDir`），挪的是
@@ -182,8 +183,8 @@ dispatch / getter 的「找不到 / 执行失败」抛 `TallyStoreError`（按 `
 - **`store.state.map` 直接 `setData` 报错或被拒**：Map/Set 不可序列化，且读到的是代理；先转成普通
   对象 / 数组再 `setData`（规则 4）
 - **订阅触发次数不符 / 退订后仍触发**：同一函数按引用计数通知 N 次，每个句柄只减一份
-- **状态改得动但不再落盘且无报错**：订阅额度触顶，最早安装的持久化插件被驱逐；查 `onError`
-  的 `'subscribe'` 源
+- **状态改得动但不再落盘且无报错**：自定义插件用 `store.subscribe` 且未声明 `pinned: true`，订阅额度
+  触顶后被驱逐；查 `onError` 的 `'subscribe'` 源（内置插件已 `pinned`，不受影响）
 - **持久化恢复失败**：恢复值须为纯对象；`validate` 不通过会跳过；自定义 `storage` 必须同步
 - **组件生命周期不执行**：必须写在 `lifetimes` / `pageLifetimes` 内（基础库 ≥ 3.15.0）
 - **生产环境没有日志 / 非法直写不抛错**：预期：生产模式整体静默，写保护由 `productionHandler`

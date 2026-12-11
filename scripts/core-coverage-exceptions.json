@@ -1,7 +1,7 @@
 {
   "$schema": "core-coverage-exceptions（ 例外清单；条目 = 核心模块未覆盖语句/分支/函数；kind：unreachable=不可达 / defensive=防御性分支 / coverage-gap=已确认测试缺口待补）",
   "version": 1,
-  "updatedAt": "2026-11-17",
+  "updatedAt": "2026-12-11",
   "ownerField": "owner 为跟进人/批次；coverage-gap 条目必须随发布 manifest 归档并在后续批次补测",
   "exceptions": [
     {
@@ -131,6 +131,30 @@
       "kind": "defensive",
       "reason": "同上：batch 为空时提前 return",
       "owner": "fix-integrations"
+    },
+    {
+      "file": "src/core/store/StoreNotifier.ts",
+      "line": 184,
+      "metric": "statements",
+      "kind": "unreachable",
+      "reason": "_enforceLimit 的 target === undefined 早退：额度只统计非 pinned 注册，触顶时非 pinned 注册数 >= maxSubscribers >= 1，必存在可驱逐的非 pinned 注册；保留为防御性早退",
+      "owner": "fix-core"
+    },
+    {
+      "file": "src/core/store/StoreNotifier.ts",
+      "line": 184,
+      "metric": "branches",
+      "kind": "unreachable",
+      "reason": "_enforceLimit 的 target === undefined 早退：额度只统计非 pinned 注册，触顶时非 pinned 注册数 >= maxSubscribers >= 1，必存在可驱逐的非 pinned 注册；保留为防御性早退",
+      "owner": "fix-core"
+    },
+    {
+      "file": "src/core/store/StoreNotifier.ts",
+      "line": 213,
+      "metric": "statements",
+      "kind": "unreachable",
+      "reason": "_oldestUnpinned 末尾的兜底 return undefined：同 184 行的调用前提，遍历必然命中非 pinned 注册；类型上需要该返回，运行时不可达",
+      "owner": "fix-core"
     }
   ]
 }

@@ -486,7 +486,7 @@ function installPersistence<S extends State>(store: Store<S>, rawOptions?: Persi
         saveState(stateToSave)
       }
     },
-    { readOnly: true },
+    { readOnly: true, pinned: true },
   )
 
   // 同步通知下恢复自身的通知先于订阅注册派发，监听器收不到；升级信封必须显式补写一次，

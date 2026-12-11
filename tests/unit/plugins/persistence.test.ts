@@ -1313,3 +1313,16 @@ describe('persistence · 落盘载荷不可序列化值 fail-closed', () => {
     store.destroy()
   })
 })
+
+describe('persistence · 订阅额度', () => {
+  it('maxSubscribers 触顶时持久化订阅（pinned）不被驱逐，仍正常写盘', () => {
+    const { backend, writes } = memoryBackend()
+    const store = createStore({ name: 'pinned-persist', state: () => ({ count: 0 }), subscription: { maxSubscribers: 1 } })
+    store.use(persistencePluginWithFilter({ storage: backend, key: 'k' }))
+    store.subscribe(jest.fn(), { readOnly: true })
+    store.subscribe(jest.fn(), { readOnly: true })
+    store.setState('count', 1)
+    expect(writes()).toHaveLength(1)
+    store.destroy()
+  })
+})

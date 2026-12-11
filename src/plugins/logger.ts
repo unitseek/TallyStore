@@ -65,7 +65,7 @@ const createLoggerPlugin = (options: LoggerPluginOptions = {}): Plugin => ({
       (state) => {
         safeLog('[TallyStore] State changed:', () => [maskForLog(state)])
       },
-      { readOnly: true },
+      { readOnly: true, pinned: true },
     )
 
     // setState 的值脱敏：命中敏感键直接按键脱敏；非敏感键也要深度脱敏——

@@ -44,12 +44,13 @@
 **引用计数**：同一函数注册 N 次就通知 N 次，每个退订句柄只抵消自己那一次。**监听器签名**只有
 `(state) => void`，没有 `prevState`。
 
-**额度与驱逐**：`maxSubscribers`（默认 50）对每一次注册都生效，重复注册同样占额度。达限时按
-`subscription.onLimit` 处置：`'evict-oldest'`（默认）驱逐一份最早注册并向 `onError` 发一条事件；
+**额度与驱逐**：`maxSubscribers`（默认 50）只统计非 `pinned` 注册，重复注册同样占额度。达限时按
+`subscription.onLimit` 处置：`'evict-oldest'`（默认）驱逐一份最早的非 `pinned` 注册并向 `onError` 发一条事件；
 `'throw'` 直接抛错。
 
-> ⚠️ 被驱逐的往往不是组件而是插件：插件通常最先安装。`persistencePlugin` 的订阅被牺牲后**写盘
-> 静默停止**，唯一线索是 `onError` 的 `'subscribe'` 源。长列表页请改单一页面级订阅，或调大额度。
+> `pinned: true` 的订阅（内置插件都用）不占额度、永远不被驱逐：插件不会再被宿主订阅挤掉。
+> 自定义插件请在 `store.subscribe` 上声明 `pinned: true`；未声明的订阅触顶后静默失效，唯一线索是
+> `onError` 的 `'subscribe'` 源。长列表页请改单一页面级订阅，或调大额度。
 
 **回调抛错被逐个隔离**：不影响其余监听器；开发期打印，生产经 `onError` 上报。
 

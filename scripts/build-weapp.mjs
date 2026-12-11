@@ -6,6 +6,7 @@ import { readdir, readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { transform } from 'esbuild'
 import { publishEntries, repoRoot, resolveInsideRepo } from './publish-entries.mjs'
+import { findUnreachableModules } from './lib/dist-graph.mjs'
 
 const root = repoRoot
 const srcDir = path.join(root, 'src')
@@ -90,6 +91,12 @@ for (const entry of publish.runtimeFiles) {
   if (!artifactStat.isFile() || artifactStat.size === 0) {
     throw new Error('[build-weapp] 入口产物为空或不是文件：' + entry)
   }
+}
+
+// 可达性门禁：任何发布入口都到不了的模块（死 barrel、纯类型模块残留、已删源码的旧产物）不得留在产物里
+const unreachable = findUnreachableModules(outDir, publish.runtimeFiles)
+if (unreachable.length > 0) {
+  throw new Error('[build-weapp] 产物中存在入口不可达的模块：' + unreachable.join(', '))
 }
 
 const output = await walkFiles(outDir, isJsModule)

@@ -22,7 +22,7 @@
 
 ## 入口一览
 
-- `@unitseek/tallystore`：`createStore`、`defineStores`、`Store`、`TallyStoreError`、`isTallyStoreError`、
+- `@unitseek/tallystore`：`createStore`、`defineStores`、`Store`、`TallyStoreError`、`isTallyStoreError`、`ErrorCode`、
   `HookSystem`、`withPageStore`、`withComponentStore`、`withAppStore`、`unbindStore`、
   `isSensitiveKey`、`addSensitiveKeyPatterns`、`resetSensitiveKeyPatterns`、`maskSensitiveValue`、`maskForLog`、
   `DEFAULT_SENSITIVE_KEY_PATTERNS`、`createRaceGuard`

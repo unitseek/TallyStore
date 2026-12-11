@@ -9,6 +9,7 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 ### Added
 
 - 文档与治理基线。
+- `ErrorCode` 现作为运行时值从主入口导出（此前仅类型；F-3 方案 A）。
 
 ### Fixed
 

@@ -1,4 +1,5 @@
 import { ErrorCode, TallyStoreError, isTallyStoreError } from '../../../src/core/errors/TallyStoreError.js'
+import { ErrorCode as EntryErrorCode } from '../../../src/index.js'
 
 describe('TallyStoreError · 错误码', () => {
   it('暴露 8 个稳定错误码（4 核心 + 配置/映射/持久化/宿主写入）', () => {
@@ -12,6 +13,13 @@ describe('TallyStoreError · 错误码', () => {
       PERSISTENCE_ERROR: 'PERSISTENCE_ERROR',
       HOST_WRITE_ERROR: 'HOST_WRITE_ERROR',
     })
+  })
+})
+
+describe('TallyStoreError · 主入口导出', () => {
+  it('ErrorCode 作为运行时值从主入口导出', () => {
+    expect(EntryErrorCode.ACTION_NOT_FOUND).toBe('ACTION_NOT_FOUND')
+    expect(Object.keys(EntryErrorCode)).toHaveLength(8)
   })
 })
 

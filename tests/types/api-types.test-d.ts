@@ -12,7 +12,11 @@
  */
 
 import type { InferActionArgs, InferActionReturn, InferGetterReturn } from '../../src/index.js'
-import { createStore } from '../../src/index.js'
+import { createStore, ErrorCode } from '../../src/index.js'
+
+// ErrorCode 既是运行时值也是联合类型（F-3 方案 A）：值导入 + 精确类型赋值
+const errorCodeValue: ErrorCode = ErrorCode.ACTION_NOT_FOUND
+void errorCodeValue
 import type { ActionContext, ConfigState, Getters } from '../../src/types/store.js'
 import type { AppThis, ExtractMappedActions, ExtractPageData, HookArgsMap, HookName } from '../../src/types/plugin.js'
 import type { PersistenceOptions } from '../../src/types/plugins.js'

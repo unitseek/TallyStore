@@ -5,8 +5,8 @@ export { createStore } from './store/factory.js'
 export { defineStores } from './store/registry.js'
 export type { StoreModuleDeclaration, StoreModuleRegistry, TypedModuleRegistry, StoreModuleDeclarations, InferStoreMap } from './store/registry.js'
 
-export { TallyStoreError, isTallyStoreError } from './errors/TallyStoreError.js'
-export type { ErrorCode } from './errors/TallyStoreError.js'
+// ErrorCode 同时以运行时值（const 对象）与同名联合类型导出：消费者按 error.code 比对时不必硬编码字符串
+export { TallyStoreError, isTallyStoreError, ErrorCode } from './errors/TallyStoreError.js'
 
 export { HookSystem } from './hooks/index.js'
 export type { Plugin, PluginHook, HookName, HookHandler, IHookSystem } from './hooks/index.js'

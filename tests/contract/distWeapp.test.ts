@@ -17,14 +17,14 @@ const describeWithDist = distAvailable ? describe : describe.skip
 describeWithDist(' 契约测试（dist-weapp）', () => {
   it('主入口导出完整：核心 API 一一在列', () => {
     const index = requireFromDist('.')
-    const expected = ['createStore', 'Store', 'TallyStoreError', 'isTallyStoreError', 'withPageStore', 'withComponentStore', 'withAppStore']
+    const expected = ['createStore', 'Store', 'TallyStoreError', 'isTallyStoreError', 'ErrorCode', 'withPageStore', 'withComponentStore', 'withAppStore']
     for (const name of expected) {
       expect(index[name]).toBeDefined()
     }
     expect(typeof index.createStore).toBe('function')
     expect(typeof index.withPageStore).toBe('function')
-    // ErrorCode 当前是 type-only 导出（ 复核是否需要作为运行时值导出）
-    expect(index.ErrorCode).toBeUndefined()
+    // ErrorCode 作为运行时值导出（const 对象 + 同名联合类型）
+    expect((index.ErrorCode as Record<string, string>).ACTION_NOT_FOUND).toBe('ACTION_NOT_FOUND')
   })
 
   it('plugins 入口导出持久化与日志插件', () => {

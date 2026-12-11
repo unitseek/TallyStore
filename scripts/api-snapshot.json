@@ -4,6 +4,7 @@
   "surface": {
     ".": [
       "DEFAULT_SENSITIVE_KEY_PATTERNS",
+      "ErrorCode",
       "HookSystem",
       "Store",
       "TallyStoreError",

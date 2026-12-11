@@ -8,11 +8,12 @@
  * 输出：coverage/core-manifest.json（gitignored；CI 作为 release artifact 归档）
  *
  * 口径：
- * - 核心模块（Store/StateProxy/Notifier/connect/visibility/with-store/utils）目标四维 = 100%；
+ * - 核心模块（清单见 scripts/core-coverage-exceptions.json 的 coreModules）目标四维 = 100%；
  * - 达不到 100% 的指标，每条未覆盖语句/分支/函数必须在例外清单登记原因与 owner，否则退出码 1；
  * - 全局阈值仍由 jest.config.js 维持 98%（：不把全局阈值改为 100%）。
  *
  * 用法：pnpm run coverage:manifest（需先跑 test:ci 或 test:coverage 生成 coverage-summary.json 与 coverage-final.json）
+ * 可选参数：--coverage-dir <目录> / --exceptions <文件> / --output <文件>（缺省为仓库默认值；测试用临时目录夹具）
  */
 
 import { execFileSync } from 'node:child_process'
@@ -22,28 +23,40 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
-const coverageDir = path.join(repoRoot, 'coverage')
+// 可配置输入：默认仍是仓库的 coverage/ 与 scripts/core-coverage-exceptions.json（CI 的调用方式不变）；
+// 测试用 --coverage-dir / --exceptions / --output 指向系统临时目录的夹具
+function argValue(name) {
+  const index = process.argv.indexOf(name)
+  if (index === -1) return undefined
+  const value = process.argv[index + 1]
+  if (value === undefined || value.startsWith('--')) fail('参数 ' + name + ' 缺少取值')
+  return path.resolve(value)
+}
+const coverageDir = argValue('--coverage-dir') ?? path.join(repoRoot, 'coverage')
 const summaryPath = path.join(coverageDir, 'coverage-summary.json')
 const finalPath = path.join(coverageDir, 'coverage-final.json')
-const exceptionsPath = path.join(here, 'core-coverage-exceptions.json')
-const outputPath = path.join(coverageDir, 'core-manifest.json')
+const exceptionsPath = argValue('--exceptions') ?? path.join(here, 'core-coverage-exceptions.json')
+const outputPath = argValue('--output') ?? path.join(coverageDir, 'core-manifest.json')
 
 const METRICS = ['statements', 'branches', 'functions', 'lines']
 const EXCEPTION_KINDS = ['unreachable', 'defensive', 'coverage-gap']
 const FRESHNESS_TOLERANCE_MS = 60 * 1000
 
-const CORE_MODULES = [
-  { name: 'Store', file: 'src/core/store/Store.ts' },
-  { name: 'StateProxy', file: 'src/core/store/StateProxy.ts' },
-  { name: 'Notifier', file: 'src/core/store/StoreNotifier.ts' },
-  { name: 'connect', file: 'src/integrations/connect.ts' },
-  { name: 'visibility', file: 'src/integrations/visibility.ts' },
-  { name: 'with-store', file: 'src/integrations/with-store.ts' },
-  { name: 'mapping', file: 'src/integrations/mapping.ts' },
-  { name: 'mapper', file: 'src/integrations/mapper.ts' },
-  { name: 'host', file: 'src/integrations/host.ts' },
-  { name: 'delivery', file: 'src/integrations/delivery.ts' },
-]
+/** 核心模块清单：来自例外清单文件的 coreModules 字段（单一真源）；缺失 / 非法即 fail-closed，不静默回退 */
+function loadCoreModules(exceptionsFile) {
+  const raw = exceptionsFile.coreModules
+  const problems = []
+  if (!Array.isArray(raw) || raw.length === 0) {
+    problems.push('coreModules 必须是非空数组')
+  } else {
+    raw.forEach((file, index) => {
+      if (typeof file !== 'string' || !file.startsWith('src/')) problems.push('coreModules[' + index + '] 必须是仓库相对 src/ 路径')
+      else if (!fs.existsSync(path.join(repoRoot, file))) problems.push('coreModules[' + index + '] 指向的文件不存在：' + file)
+    })
+  }
+  if (problems.length > 0) fail('核心模块清单（coreModules）不合法：\n  - ' + problems.join('\n  - '))
+  return raw.map((file) => ({ name: path.basename(file, '.ts'), file }))
+}
 
 const normalize = (value) => value.replace(/\\/g, '/')
 const toRepoRelative = (absolute) => normalize(path.relative(repoRoot, absolute))
@@ -131,6 +144,7 @@ function validateExceptions(exceptions) {
 const summary = readJson(summaryPath, 'coverage/coverage-summary.json')
 const exceptionsFile = readJson(exceptionsPath, 'scripts/core-coverage-exceptions.json')
 const exceptions = validateExceptions(Array.isArray(exceptionsFile.exceptions) ? exceptionsFile.exceptions : [])
+const coreModuleList = loadCoreModules(exceptionsFile)
 
 const finalFresh = fs.existsSync(finalPath) && fs.statSync(finalPath).mtimeMs >= fs.statSync(summaryPath).mtimeMs - FRESHNESS_TOLERANCE_MS
 // 缺行级明细时一条登记就能豁免整文件整指标，等于门禁空转，故直接失败而非降级
@@ -146,7 +160,7 @@ let passCount = 0
 let exceptionCount = 0
 let failCount = 0
 
-for (const module of CORE_MODULES) {
+for (const module of coreModuleList) {
   const summaryEntry = findSummaryEntry(summary, module.file)
   if (summaryEntry === undefined) {
     coreModules.push({
@@ -249,7 +263,7 @@ const manifest = {
   ok,
 }
 
-fs.mkdirSync(coverageDir, { recursive: true })
+fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 fs.writeFileSync(outputPath, JSON.stringify(manifest, null, 2) + '\n')
 
 // 人类可读摘要（CI 日志与 release 归档均可引用）

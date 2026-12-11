@@ -148,5 +148,17 @@
       "reason": "_oldestUnpinned 末尾的兜底 return undefined：同 184 行的调用前提，遍历必然命中非 pinned 注册；类型上需要该返回，运行时不可达",
       "owner": "fix-core"
     }
+  ],
+  "coreModules": [
+    "src/core/store/Store.ts",
+    "src/core/store/StateProxy.ts",
+    "src/core/store/StoreNotifier.ts",
+    "src/integrations/connect.ts",
+    "src/integrations/visibility.ts",
+    "src/integrations/with-store.ts",
+    "src/integrations/mapping.ts",
+    "src/integrations/mapper.ts",
+    "src/integrations/host.ts",
+    "src/integrations/delivery.ts"
   ]
 }

@@ -793,3 +793,193 @@ describe('Store · 通知载荷零拷贝与克隆对照（ 验收 1）', () => {
     store.destroy()
   })
 })
+
+describe('异步 action 的通知时机', () => {
+  const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+  const lastPayload = (mock: jest.Mock): { n?: number } => mock.mock.calls[mock.mock.calls.length - 1]?.[0] as { n?: number }
+
+  it('回调式续段：setTimeout 里的 this.state 写入立即通知，脏键随即清空', async () => {
+    const store = createStore({
+      name: 'h1-callback',
+      state: () => ({ n: 0 }),
+      actions: {
+        later() {
+          setTimeout(() => {
+            this.state.n = 5
+          }, 0)
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    store.dispatch('later')
+    const afterDispatch = listener.mock.calls.length
+    await tick()
+    expect(listener.mock.calls.length).toBe(afterDispatch + 1)
+    expect(lastPayload(listener).n).toBe(5)
+    expect(store.isStateKeyDirty('n')).toBe(false)
+    store.destroy()
+  })
+
+  it('await 续段：写入当下即通知，不等 settle', async () => {
+    let callsAtWrite = -1
+    const listener = jest.fn()
+    const store = createStore({
+      name: 'h1-await',
+      state: () => ({ a: 0, b: 0 }),
+      actions: {
+        async run() {
+          this.state.a = 1
+          await tick()
+          this.state.b = 1
+          callsAtWrite = listener.mock.calls.length
+        },
+      },
+    })
+    store.subscribe(listener, { readOnly: true })
+    await store.dispatch('run')
+    expect(callsAtWrite).toBe(2)
+    store.destroy()
+  })
+
+  it('尾随永不 settle 的 promise：await 后的写入仍然通知', async () => {
+    const store = createStore({
+      name: 'h1-hang',
+      state: () => ({ a: 0, b: 0 }),
+      actions: {
+        async hang() {
+          this.state.a = 1
+          await tick()
+          this.state.b = 1
+          await new Promise<void>(() => {})
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    void store.dispatch('hang')
+    await tick()
+    await tick()
+    expect(listener.mock.calls.length).toBe(2)
+    expect(store.getState()).toEqual({ a: 1, b: 1 })
+    store.destroy()
+  })
+
+  it('同步段内仍被抑制：两次同步写入只通知一次', () => {
+    const store = createStore({
+      name: 'h1-sync',
+      state: () => ({ a: 0, b: 0 }),
+      actions: {
+        run() {
+          this.state.a = 1
+          this.state.b = 1
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    store.dispatch('run')
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener.mock.calls[0][0]).toEqual({ a: 1, b: 1 })
+    store.destroy()
+  })
+
+  it('batch 内仍被抑制：endBatch 后只通知一次', () => {
+    const store = createStore({
+      name: 'h1-batch',
+      state: () => ({ a: 0 }),
+      actions: {
+        run() {
+          this.state.a = 1
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    store.startBatch()
+    store.dispatch('run')
+    expect(listener).not.toHaveBeenCalled()
+    store.endBatch()
+    expect(listener).toHaveBeenCalledTimes(1)
+    store.destroy()
+  })
+
+  it('notify.async：同一 tick 的两次事务外写入合并为一次通知', async () => {
+    const store = createStore({
+      name: 'h1-async-merge',
+      state: () => ({ n: 0 }),
+      notify: { async: true },
+      actions: {
+        later() {
+          setTimeout(() => {
+            this.state.n = 1
+            this.state.n = 2
+          }, 0)
+        },
+      },
+    })
+    const listener = jest.fn()
+    store.subscribe(listener, { readOnly: true })
+    store.dispatch('later')
+    await flush()
+    const afterDispatch = listener.mock.calls.length
+    await tick()
+    await flush()
+    expect(listener.mock.calls.length).toBe(afterDispatch + 1)
+    expect(lastPayload(listener).n).toBe(2)
+    store.destroy()
+  })
+
+  it('notify.onlyOnChange：await 后的写入在写入时通知，settle 不重复', async () => {
+    let callsAtWrite = -1
+    const listener = jest.fn()
+    const store = createStore({
+      name: 'h1-only-on-change',
+      state: () => ({ a: 0, b: 0 }),
+      notify: { onlyOnChange: true },
+      actions: {
+        async run() {
+          this.state.a = 1
+          await tick()
+          this.state.b = 1
+          callsAtWrite = listener.mock.calls.length
+        },
+      },
+    })
+    store.subscribe(listener, { readOnly: true })
+    await store.dispatch('run')
+    expect(callsAtWrite).toBe(2)
+    expect(listener).toHaveBeenCalledTimes(2)
+    store.destroy()
+  })
+
+  it('生产模式：回调式续段同样通知', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      const store = createProdStore({
+        name: 'h1-prod',
+        state: () => ({ n: 0 }),
+        actions: {
+          later() {
+            setTimeout(() => {
+              this.state.n = 5
+            }, 0)
+          },
+        },
+      })
+      const listener = jest.fn()
+      store.subscribe(listener, { readOnly: true })
+      store.dispatch('later')
+      const afterDispatch = listener.mock.calls.length
+      await tick()
+      expect(listener.mock.calls.length).toBe(afterDispatch + 1)
+      expect(lastPayload(listener).n).toBe(5)
+      store.destroy()
+    } finally {
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

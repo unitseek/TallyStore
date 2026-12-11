@@ -213,6 +213,8 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
 - **异步 action**（返回 thenable）：同步段结束补发一次；`await` 之后的写入各自立即通知；
   settle 再补发一次。因此默认可能是 2 次或更多，不要断言恰好次数。`notify.onlyOnChange`
   会按变更计数去重同步段/结算的补发，但不阻止 `await` 之后写入的即时通知。
+- **事务外的 `this.state` 写入**（`await` 续段、`setTimeout` / `wx.request({ success })` 等回调式续段）：
+  与 `this.setState` 同口径即时通知。
 - **`notify.async=true`**：同一 tick 内多次通知合并为一次微任务；`destroy` 取消待发通知。
 - **`notify.clone`**：默认 `false`——全部订阅者只读时零拷贝（载荷是只读保护代理）；存在可写订阅者时
   这次通知的拷贝，只读注册共用一份、可写注册各一份。`true` 时强制深拷贝，规则同上。

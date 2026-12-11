@@ -10,6 +10,11 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
 - 文档与治理基线。
 
+### Fixed
+
+- `this.state` 写入在 dispatch 同步事务之外（`await` 续段、回调式续段）不再调度通知的问题：
+  现在与 `this.setState` 同口径即时通知（F-2 方案 A）。
+
 ## [0.1.0] - 2026-10-28
 
 首个正式版本：面向原生微信小程序的状态管理库，零运行时依赖，发布产物为 `dist-weapp/`

@@ -858,6 +858,11 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
     return createDirtyTrackingProxy(target, this._dirtyProxyCache, (rootKeys) => {
       this._notifier.bumpMutation()
       this._notifier.markDirty(rootKeys)
+      // 事务外（await 续段、回调式续段）的写入必须与 setState 同口径即时通知；
+      // dispatch 同步段与 batch 内仍由各自收尾统一补发
+      if (!this._dispatching && !this._batchManager.isInBatch) {
+        this._scheduleNotify()
+      }
     })
   }
 

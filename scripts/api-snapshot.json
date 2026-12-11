@@ -42,6 +42,7 @@
       "$restore",
       "$snapshot",
       "_commitPatchEffects",
+      "_commitWrite",
       "_createDirtyTrackingProxy",
       "_createPluginUninstaller",
       "_drainPluginUninstalls",

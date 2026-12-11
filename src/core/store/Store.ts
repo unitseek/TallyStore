@@ -68,6 +68,7 @@ interface StateReplacementInternals<S extends State> {
   _batchManager: BatchManager
   _rebuildStateProxyManager(): void
   _scheduleNotify(): void
+  _commitWrite(keys: Iterable<keyof S>): void
   _withInternalAccess<T>(fn: () => T): T
 }
 
@@ -83,13 +84,8 @@ function commitStateReplacement<S extends State>(store: StateReplacementInternal
   // 清除所有 Proxy 缓存（状态保护 + 脏跟踪均需重建）
   store._rebuildStateProxyManager()
   store._dirtyProxyCache = createDirtyTrackingCache()
-  store._notifier.bumpMutation()
   // 整树替换：新键与被替换掉的旧键都视为已变更（后者是消失型变更）
-  store._notifier.markDirty([...previousKeys, ...(ownEnumerableKeys(store._state) as Array<keyof S>)])
-
-  if (!store._dispatching && !store._batchManager.isInBatch) {
-    store._scheduleNotify()
-  }
+  store._commitWrite([...previousKeys, ...(ownEnumerableKeys(store._state) as Array<keyof S>)])
 }
 
 /**
@@ -308,12 +304,7 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       }
     })
 
-    this._notifier.bumpMutation()
-    this._notifier.markDirty([key])
-
-    if (!this._dispatching && !this._batchManager.isInBatch) {
-      this._scheduleNotify()
-    }
+    this._commitWrite([key])
     this._hooks.emit('afterSetState', key, value)
   }
 
@@ -387,15 +378,9 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
 
   /** $patch 合并后的统一记账：正常路径与 deepMerge 中途抛错后的兜底共用。 */
   private _commitPatchEffects(changedKeys: Array<keyof S>): void {
-    this._notifier.bumpMutation()
-
     // 走 effectiveKeys 而非 Object.keys(effective)：后者只给字符串键，符号键会漏掉脏键标记。
     // deepMerge 可能就地改写该键下的嵌套对象，故整键标记为已变更（保守超集）
-    this._notifier.markDirty(changedKeys)
-
-    if (!this._dispatching && !this._batchManager.isInBatch) {
-      this._scheduleNotify()
-    }
+    this._commitWrite(changedKeys)
   }
 
   /** 替换整个状态 */
@@ -872,13 +857,9 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       target,
       this._dirtyProxyCache,
       (rootKeys) => {
-        this._notifier.bumpMutation()
-        this._notifier.markDirty(rootKeys)
-        // 事务外（await 续段、回调式续段）的写入必须与 setState 同口径即时通知；
-        // dispatch 同步段与 batch 内仍由各自收尾统一补发
-        if (!this._dispatching && !this._batchManager.isInBatch) {
-          this._scheduleNotify()
-        }
+        // 事务外（await 续段、回调式续段）的写入与 setState 同口径即时通知；
+        // dispatch 同步段与 batch 内仍由各自收尾统一补发（判据收口在 _commitWrite）
+        this._commitWrite(rootKeys as Iterable<keyof S>)
       },
       () => {
         // destroy 之后任何写入形态都必须与 setState 同口径抛错：写陷阱在落地前先过这道守卫
@@ -899,6 +880,19 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
       return
     }
     this._scheduleNotify()
+  }
+
+  /**
+   * 写入记账与通知调度的唯一出口：五条写路径（setState / $patch / $replaceState / $restore /
+   * action 内的 this.state）都经这里记账（变更计数 + 脏键）并按同一判据调度通知——
+   * 非 dispatch 事务、非 batch 时即时通知。收口的意义：新增写路径不可能再漏掉调度。
+   */
+  private _commitWrite(keys: Iterable<keyof S>): void {
+    this._notifier.bumpMutation()
+    this._notifier.markDirty(keys)
+    if (!this._dispatching && !this._batchManager.isInBatch) {
+      this._scheduleNotify()
+    }
   }
 
   /** 调度一次状态通知（同步 / 异步合并由 StoreNotifier 决定） */

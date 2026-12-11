@@ -1300,3 +1300,30 @@ describe('onError 的 source 口径', () => {
     }
   })
 })
+
+describe('写路径统一调度', () => {
+  it('五条写路径共用同一调度判据', () => {
+    const store = createStore({
+      name: 'a1',
+      state: () => ({ a: 0, b: { x: 1 } }),
+      actions: {
+        write() {
+          this.state.a = 1
+        },
+      },
+    })
+    const spy = jest.spyOn(store as unknown as { _scheduleNotify: () => void }, '_scheduleNotify')
+    store.setState('a', 1)
+    store.$patch({ b: { x: 2 } })
+    store.$replaceState({ a: 0, b: { x: 0 } })
+    store.dispatch('write')
+    expect(spy).toHaveBeenCalledTimes(4)
+    store.startBatch()
+    store.setState('a', 2)
+    expect(spy).toHaveBeenCalledTimes(4)
+    store.endBatch()
+    expect(spy).toHaveBeenCalledTimes(5)
+    spy.mockRestore()
+    store.destroy()
+  })
+})

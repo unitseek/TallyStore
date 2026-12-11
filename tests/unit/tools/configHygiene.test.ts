@@ -94,4 +94,12 @@ describe('仓库配置卫生（low backlog 批）', () => {
     expect(missingInCi).toEqual([])
     expect(missingInPrepublish).toEqual([])
   })
+
+  it('.gitignore：本地 Superpowers / SDD 工作区不入库', () => {
+    const lines = read('.gitignore')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'))
+    expect(lines).toContain('.superpowers/')
+  })
 })

@@ -16,3 +16,6 @@
 *.key
 .idea/
 .openidea/
+
+# 本地 Superpowers / SDD 工作区（任务 brief、评审记录、进度台账；由 sdd-workspace 自动创建，不入版本库）
+.superpowers/

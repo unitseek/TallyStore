@@ -86,19 +86,22 @@ Object.defineProperty(_persistencePluginFactory, 'name', {
 ;(_persistencePluginFactory as unknown as Plugin).install = <S extends State>(store: Store<S>, pluginOptions?: PersistenceOptions<S>) =>
   installPersistence(store, pluginOptions)
 
-/** 持久化插件（可作工厂直接调用） */
-export const persistencePlugin: Plugin & {
-  <S extends State = State>(options?: PersistenceOptions<S>): Plugin<S>
-} = _persistencePluginFactory as Plugin & {
-  <S extends State = State>(options?: PersistenceOptions<S>): Plugin<S>
-}
+/**
+ * 持久化插件工厂：`persistencePlugin(options)` 返回带配置的 Plugin；`options.filter` 类型层必填。
+ *
+ * 类型层只承诺工厂形态：裸安装形态（`store.use(persistencePlugin)`）在运行时本就抛
+ * `INVALID_CONFIG` / 生产期上报后禁用（见 installPersistence），不再受类型支持；
+ * 运行时属性（name / install）保留，兼容未类型化的 JS 调用方。
+ */
+export const persistencePlugin: <S extends State = State>(options: PersistenceOptions<S>) => Plugin<S> = _persistencePluginFactory
 
 /**
  * 持久化插件的安装实现。
  * 抽出为独立函数，便于工厂模式与直接安装模式复用同一份逻辑。
  */
 function installPersistence<S extends State>(store: Store<S>, rawOptions?: PersistenceOptions<S> | null): () => void {
-  const options: PersistenceOptions<S> = rawOptions ?? {}
+  // 类型层 filter 必填；未类型化的 JS 调用方仍可能不传，运行时按既有口径校验（缺 filter 抛 INVALID_CONFIG / 生产期上报后禁用）
+  const options = rawOptions ?? ({} as PersistenceOptions<S>)
 
   // 默认键只由 store.name 派生，**刻意不加随机后缀**：持久化的意义就是下次启动读回
   // 同一份数据，键必须在跨会话、跨进程重启后保持稳定，随机后缀会让 restore 永远落空。

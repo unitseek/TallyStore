@@ -23,14 +23,15 @@ export interface PersistenceOptions<S extends State = State> {
   /**
    * 落盘白名单：只落盘 filter 返回的键；传 `false` 表示
    * 显式关闭持久化（不读 storage、不恢复、不订阅保存、不写盘/清理）。
-   * - 缺省不传：开发期抛 `INVALID_CONFIG`；生产期经 `onError(INVALID_CONFIG, 'persistence')`
+   * - 类型层必填：省略 `filter` 的配置编译不过；未类型化的 JS 调用方缺省不传时，开发期抛
+   *   `INVALID_CONFIG`；生产期经 `onError(INVALID_CONFIG, 'persistence')`
    *   上报后禁用持久化（不读/不写/不恢复）——**默认不落盘任何字段，禁止自动全量持久化**。
    * - 恢复语义：持久化载荷按 `$patch` **合并**回 Store——被 filter 排除的键保留默认值，
    *   不会因恢复被整体替换/清空；据此设计白名单，不要把「排除」当作「重置」。
    * - 恢复路径的入参不是完整状态：实现会以「已持久化的子集」调用 filter，
    *   因此 `state` 不保证包含 S 的全部字段，实现不得解引用未持久化字段。
    */
-  filter?: ((state: S) => Partial<S>) | false
+  filter: ((state: S) => Partial<S>) | false
   /**
    * 恢复前校验，返回 false 则拒绝恢复。
    * 入参是**已持久化的子集**（可能是 filter 后的 Partial<S>），不保证包含 S 的全部字段，

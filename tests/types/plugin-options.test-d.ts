@@ -12,6 +12,8 @@
  * 「不再报错」时 tsc 会因 Unused '@ts-expect-error' directive 失败。
  */
 
+import { createStore } from '../../src/index.js'
+import { persistencePlugin } from '../../src/plugins.js'
 import type { ConnectOptions, NotifyOptions, Plugin, PluginHook, StateProtectionOptions, StoreOptions, SubscriptionOptions } from '../../src/index.js'
 import type { LoggerPluginOptions, LogSink, MetricsPluginOptions, MetricsSink, PersistenceOptions, StorageBackend } from '../../src/plugins.js'
 
@@ -168,3 +170,15 @@ const badPluginHook: PluginHook<DemoState> = (store) => {
 }
 void badPlugin
 void badPluginHook
+
+// ==================== filter 必填与工厂形态 ====================
+
+const demoStore = createStore({ name: 'type-options-store', state: () => ({ count: 0, user: { name: '' } }) })
+// @ts-expect-error 省略 filter：运行时必填，类型层必须同步
+persistencePlugin({ key: 'k' })
+// @ts-expect-error 不传 options
+persistencePlugin()
+// @ts-expect-error 裸安装形态不再受类型支持（运行时本就抛 INVALID_CONFIG / 禁用）
+demoStore.use(persistencePlugin)
+persistencePlugin({ filter: false })
+persistencePlugin<DemoState>({ filter: (state) => ({ count: state.count }) })

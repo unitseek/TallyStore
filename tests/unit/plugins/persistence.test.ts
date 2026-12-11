@@ -65,7 +65,7 @@ async function enterProduction() {
   const pluginModule = await import('../../../src/plugins/persistence.js')
   // 生产模式用例同样必须显式 filter；默认注入恒等白名单，用例显式传 filter 时覆盖
   const persistencePlugin = ((options: Record<string, unknown> = {}) =>
-    pluginModule.persistencePlugin({ filter: keepAll, ...options } as never)) as typeof pluginModule.persistencePlugin
+    pluginModule.persistencePlugin({ filter: keepAll, ...options } as never)) as unknown as typeof pluginModule.persistencePlugin
   return { createStore: factory.createStore, persistencePlugin }
 }
 
@@ -273,20 +273,20 @@ describe('persistencePlugin · 安装与落盘', () => {
     const { backend, map } = memoryBackend()
     const store = makeStore()
     type Install = (s: typeof store, o: { key: string; storage: StorageBackend; filter: typeof keepAll } | null) => void
-    const installWithOptions = persistencePlugin.install as unknown as Install
+    const installWithOptions = (persistencePlugin as unknown as { install: unknown }).install as unknown as Install
     installWithOptions(store, { key: 'direct', storage: backend, filter: keepAll })
     store.setState('count', 1)
     expect(map.has('direct')).toBe(true)
 
     // options 为 null 等价缺省 filter → 开发期抛 INVALID_CONFIG，不再自动全量落盘
     const other = makeStore({ name: 'nul' })
-    const installWithNull = persistencePlugin.install as unknown as (s: typeof other, o: null) => void
+    const installWithNull = (persistencePlugin as unknown as { install: unknown }).install as unknown as (s: typeof other, o: null) => void
     expect(() => installWithNull(other, null)).toThrow(TallyStoreError)
     expect(() => other.setState('count', 1)).not.toThrow()
 
     // filter:false 显式关闭：不写盘、不报错
     const disabled = makeStore({ name: 'disabled' })
-    const installDisabled = persistencePlugin.install as unknown as (s: typeof disabled, o: { filter: false }) => void
+    const installDisabled = (persistencePlugin as unknown as { install: unknown }).install as unknown as (s: typeof disabled, o: { filter: false }) => void
     installDisabled(disabled, { filter: false })
     disabled.setState('count', 2)
     expect(map.has('tallystore_disabled')).toBe(false)
@@ -304,6 +304,7 @@ describe(' /：持久化必须显式声明 filter', () => {
     const errors = trackErrors(store)
     let caught: unknown
     try {
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       store.use(persistencePlugin({ storage: backend }))
     } catch (error) {
       caught = error
@@ -380,6 +381,7 @@ describe(' /：持久化必须显式声明 filter', () => {
       const { backend, calls } = memoryBackend({ tallystore_app: JSON.stringify({ count: 9 }) })
       const store = prod.createStore({ name: 'd1-missing-prod', state: () => ({ count: 0 }) })
       const errors = trackErrors(store)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       const uninstall = store.use(pluginModule.persistencePlugin({ storage: backend, debounce: 100, clearOnUninstall: true }))
 
       expect(errors).toHaveLength(1)
@@ -807,12 +809,14 @@ describe('persistencePlugin · 生产模式（console 静默、失败统一走 o
       delete (globalThis as { wx?: unknown }).wx
       const noBackend = prod.createStore({ name: 'p1', state: () => ({ count: 0 }) })
       const noBackendErrors = trackErrors(noBackend)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       noBackend.use(prod.persistencePlugin())
       expect(noBackendErrors.some((e) => (e.error as Error).message.includes('降级为内存存储'))).toBe(true)
 
       // 2) 恢复成功不打日志（显式后端，避免场景之间共享 wx 全局）
       const restoreBackend = memoryBackend({ tallystore_p2: JSON.stringify({ count: 2 }) }).backend
       const restored = prod.createStore({ name: 'p2', state: () => ({ count: 0 }) })
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       restored.use(prod.persistencePlugin({ storage: restoreBackend }))
       expect(restored.getState().count).toBe(2)
 
@@ -820,6 +824,7 @@ describe('persistencePlugin · 生产模式（console 静默、失败统一走 o
       const rejectBackend = memoryBackend({ tallystore_p3: JSON.stringify({ count: 1 }) }).backend
       const rejecting = prod.createStore({ name: 'p3', state: () => ({ count: 0 }) })
       const rejectingErrors = trackErrors(rejecting)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       rejecting.use(prod.persistencePlugin({ storage: rejectBackend, validate: (() => false) as never }))
       expect(rejectingErrors.some((e) => (e.error as Error).message.includes('validation'))).toBe(true)
 
@@ -833,6 +838,7 @@ describe('persistencePlugin · 生产模式（console 静默、失败统一走 o
       }
       const readFail = prod.createStore({ name: 'p4', state: () => ({ count: 0 }) })
       const readFailErrors = trackErrors(readFail)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       readFail.use(prod.persistencePlugin({ storage: readFailBackend }))
       expect(readFailErrors.some((e) => (e.error as Error).message === 'read fail')).toBe(true)
 
@@ -846,6 +852,7 @@ describe('persistencePlugin · 生产模式（console 静默、失败统一走 o
       }
       const writeFail = prod.createStore({ name: 'p5', state: () => ({ count: 0 }) })
       const writeFailErrors = trackErrors(writeFail)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       writeFail.use(prod.persistencePlugin({ storage: writeFailBackend }))
       writeFail.setState('count', 1)
       expect(writeFailErrors.some((e) => (e.error as Error).message === 'write fail')).toBe(true)
@@ -860,6 +867,7 @@ describe('persistencePlugin · 生产模式（console 静默、失败统一走 o
       }
       const removeFail = prod.createStore({ name: 'p6', state: () => ({ count: 0 }) })
       const removeFailErrors = trackErrors(removeFail)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       const removeFailUninstall = removeFail.use(prod.persistencePlugin({ storage: removeFailBackend, clearOnUninstall: true }))
       removeFailUninstall()
       expect(removeFailErrors.some((e) => (e.error as Error).message === 'remove fail')).toBe(true)
@@ -1064,6 +1072,7 @@ describe('persistencePlugin · 生产模式：告警经 onError 而非 console',
       const prod = await enterProduction()
       const store = prod.createStore({ name: 'p10', state: () => ({ blob: '' }) })
       const errors = trackErrors(store)
+      // @ts-expect-error 省略 filter / options：类型层必填，运行时仍按既有口径处理
       store.use(prod.persistencePlugin({ storage: memoryBackend().backend, key: 'k' }))
       store.setState('blob', 'x'.repeat(950_000))
       expect(errors.some((e) => (e.error as Error).message.includes('接近单 key 上限'))).toBe(true)

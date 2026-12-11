@@ -6,6 +6,11 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
 ## [Unreleased]
 
+### Breaking
+
+- `PersistenceOptions.filter` 类型改为必填；`persistencePlugin` 不再以裸 `Plugin` 形态受类型支持
+  （运行时行为不变：缺 `filter` 仍抛 `INVALID_CONFIG` / 生产期上报后禁用）。
+
 ### Added
 
 - 文档与治理基线。

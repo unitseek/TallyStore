@@ -17,6 +17,7 @@ describe('plugins 聚合入口', () => {
   })
 
   it('插件既可作工厂调用，也可作 Plugin 对象安装', () => {
+    // @ts-expect-error 类型层要求显式 options（filter 必填）；此处验证运行时工厂仍可无参调用
     const persistence = aggregate.persistencePlugin()
     expect(persistence.name).toBe('persistence')
     expect(typeof persistence.install).toBe('function')

@@ -1,5 +1,5 @@
 /**  / AS-04：分包边界静态检查脚本——主包引用分包 Store 构建期拦截 */
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -213,6 +213,82 @@ describe(' 分包边界静态检查', () => {
       expect(result.output).toContain('通过')
     } finally {
       rmSync(declaration, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('check-boundary-fixture 包装脚本（发布链复用 CI 的「违规 fixture 必须被检出」判定）', () => {
+  const wrapper = path.resolve(__dirname, '../../../scripts/check-boundary-fixture.mjs')
+
+  function runWrapper(script: string): { status: number; output: string } {
+    try {
+      const output = execFileSync(process.execPath, [script], { encoding: 'utf8' })
+      return { status: 0, output }
+    } catch (error) {
+      const e = error as { status?: number; stdout?: string; stderr?: string }
+      return { status: e.status ?? -1, output: (e.stdout ?? '') + (e.stderr ?? '') }
+    }
+  }
+
+  /** 临时脚本目录：真实的包装脚本 + 桩检查器（stub 为其源码；null 表示不写检查器文件）+ 带 app.json 的 fixture 目录 */
+  function makeStubbed(stub: string | null): string {
+    const dir = mkdtempSync(path.join(tmpdir(), 'boundary-wrapper-'))
+    writeFileSync(path.join(dir, 'check-boundary-fixture.mjs'), readFileSync(wrapper, 'utf8'))
+    if (stub !== null) writeFileSync(path.join(dir, 'check-package-boundary.mjs'), stub)
+    mkdirSync(path.join(dir, 'fixtures', 'boundary-violation'), { recursive: true })
+    writeFileSync(path.join(dir, 'fixtures', 'boundary-violation', 'app.json'), '{}')
+    return dir
+  }
+
+  it('仓库违规 fixture 被检出：退出码 0', () => {
+    const result = runWrapper(wrapper)
+    expect(result.status).toBe(0)
+    expect(result.output).toContain('通过')
+  })
+
+  it.each([0, 2])('检查器退出码 %i（未检出违规 / 异常退出）：包装脚本退出码 1', (stubExit) => {
+    const dir = makeStubbed('process.exit(' + stubExit + ')\n')
+    try {
+      const result = runWrapper(path.join(dir, 'check-boundary-fixture.mjs'))
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('未被检出')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('检查器崩溃（未捕获异常，退出码 1 但没有违规报告）：包装脚本退出码 1', () => {
+    const dir = makeStubbed('throw new Error("boom")\n')
+    try {
+      const result = runWrapper(path.join(dir, 'check-boundary-fixture.mjs'))
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('未被检出')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('检查器缺失：退出码 1', () => {
+    const dir = makeStubbed(null)
+    try {
+      const result = runWrapper(path.join(dir, 'check-boundary-fixture.mjs'))
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('检查器缺失')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('fixture 缺失（无 app.json）：退出码 1，不把检查器的「用法错误」当成检出违规', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'boundary-wrapper-empty-'))
+    try {
+      writeFileSync(path.join(dir, 'check-boundary-fixture.mjs'), readFileSync(wrapper, 'utf8'))
+      writeFileSync(path.join(dir, 'check-package-boundary.mjs'), 'process.exit(1)\n')
+      const result = runWrapper(path.join(dir, 'check-boundary-fixture.mjs'))
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('app.json')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })

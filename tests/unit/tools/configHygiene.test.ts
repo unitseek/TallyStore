@@ -5,6 +5,30 @@ import path from 'node:path'
 const root = path.resolve(__dirname, '../../..')
 const read = (relative: string): string => readFileSync(path.join(root, relative), 'utf8')
 
+// [CI 中的写法, prepublishOnly 中的写法]；分包边界 fixture 一项两边写法不同（CI 直接调脚本，发布链走包装脚本）
+const GATES: Array<[string, string]> = [
+  ['pnpm run typecheck', 'pnpm run typecheck'],
+  ['pnpm run typecheck:tests', 'pnpm run typecheck:tests'],
+  ['pnpm run format:check', 'pnpm run format:check'],
+  ['pnpm run build', 'pnpm run build'],
+  ['pnpm run examples:sync', 'pnpm run examples:sync'],
+  ['git diff --exit-code', 'git diff --exit-code'],
+  ['check-docs-version.mjs', 'check-docs-version.mjs'],
+  ['check-docs-examples.mjs', 'check-docs-examples.mjs'],
+  ['pnpm run size:gate', 'pnpm run size:gate'],
+  ['pnpm run test:ci', 'pnpm run test:ci'],
+  ['pnpm run coverage:manifest', 'pnpm run coverage:manifest'],
+  ['pnpm run e2e', 'pnpm run e2e'],
+  ['pnpm run smoke:dual-renderer', 'pnpm run smoke:dual-renderer'],
+  ['pnpm run check:publish', 'pnpm run check:publish'],
+  ['check-package-boundary.mjs scripts/fixtures/boundary-violation', 'pnpm run check:boundary:fixture'],
+  ['pnpm run check:privacy', 'pnpm run check:privacy'],
+  ['pnpm audit', 'pnpm audit'],
+  ['pnpm run check:repro', 'pnpm run check:repro'],
+  ['api:report -- --check', 'api:report -- --check'],
+  ['pnpm run sbom', 'pnpm run sbom'],
+]
+
 describe('仓库配置卫生（low backlog 批）', () => {
   it('.prettierignore：构建产物锚定到仓库根，源码 types 目录显式列出', () => {
     const lines = read('.prettierignore')
@@ -49,5 +73,14 @@ describe('仓库配置卫生（low backlog 批）', () => {
 
   it('pnpm-workspace：显式声明无子包', () => {
     expect(read('pnpm-workspace.yaml')).toMatch(/^packages: \[\]$/m)
+  })
+
+  it('CI 与 prepublishOnly 覆盖同一组门禁', () => {
+    const ci = read('.github/workflows/ci.yml')
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    const missingInCi = GATES.filter(([inCi]) => !ci.includes(inCi)).map(([inCi]) => inCi)
+    const missingInPrepublish = GATES.filter(([, inPrepublish]) => !pkg.scripts.prepublishOnly.includes(inPrepublish)).map(([, inPrepublish]) => inPrepublish)
+    expect(missingInCi).toEqual([])
+    expect(missingInPrepublish).toEqual([])
   })
 })

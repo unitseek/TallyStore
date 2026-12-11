@@ -25,65 +25,65 @@ TallyStore 的工程基础明显高于一般小程序开源库：零运行时依
 
 代码本身未发现阻断级功能缺陷；测试与覆盖率足以支撑受控试点，但不能替代真实设备矩阵。
 
-
 ## 1.1 本轮修复进展（2026-10-28）
 
-| 条目 | 状态 | 说明 |
-| --- | --- | --- |
-| P0-1 LICENSE 署名 | **已关闭** | `LICENSE` 改为 `Copyright (c) 2026 UnitSeek`；全仓无 `Paleocraft` 引用 |
-| P0-4 bench 基线路径/数据 | **路径与数据已修** | `bench:save/compare` 统一为 `bench/baseline.json`；基线重锚当前 35 文件/114,616B/54 cases；`bench:compare` 可执行，但本机共享环境仍出现 >25% 抖动，固定硬件复测仍需完成 |
-| P1-1 release workflow 门禁 | **已关闭** | 补齐 format/示例同步/e2e/smoke/boundary/publish/repro/audit；Action 已 pin SHA |
-| P1-2 供应链硬化 | **部分关闭** | checkout/setup-node/upload-artifact 已 pin SHA；Dependabot/CodeQL 仍待补 |
-| P0-2 真实发布/provenance | **未关闭（外部）** | 仍无 remote/push/npm publish/GitHub Release |
-| P0-3 真实设备矩阵 | **部分证据** | DevTools × Skyline 手工运行已记录；DevTools × WebView、iOS、Android 真机仍待执行 |
+| 条目                       | 状态               | 说明                                                                                                                                                                    |
+| -------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0-1 LICENSE 署名          | **已关闭**         | `LICENSE` 改为 `Copyright (c) 2026 UnitSeek`；全仓无 `Paleocraft` 引用                                                                                                  |
+| P0-4 bench 基线路径/数据   | **路径与数据已修** | `bench:save/compare` 统一为 `bench/baseline.json`；基线重锚当前 35 文件/114,616B/54 cases；`bench:compare` 可执行，但本机共享环境仍出现 >25% 抖动，固定硬件复测仍需完成 |
+| P1-1 release workflow 门禁 | **已关闭**         | 补齐 format/示例同步/e2e/smoke/boundary/publish/repro/audit；Action 已 pin SHA                                                                                          |
+| P1-2 供应链硬化            | **部分关闭**       | checkout/setup-node/upload-artifact 已 pin SHA；Dependabot/CodeQL 仍待补                                                                                                |
+| P0-2 真实发布/provenance   | **未关闭（外部）** | 仍无 remote/push/npm publish/GitHub Release                                                                                                                             |
+| P0-3 真实设备矩阵          | **部分证据**       | DevTools × Skyline 手工运行已记录；DevTools × WebView、iOS、Android 真机仍待执行                                                                                        |
 
 > 因此结论保持：受控试点 Conditional Go；企业 GA 仍为 No-Go（P0-2/P0-3 与固定硬件基线未闭合）。
+
 ## 2. 评分卡
 
-| 维度 | 评级 | 结论 |
-| --- | --- | --- |
-| 功能完整性 | A- | Store/集成/插件/安全/重置/竞态/指标均已落地；受限路径增量更新不在本版本范围 |
-| 正确性与稳定性 | A- | 63 suites / 1,141 tests；四维覆盖率 99.84 / 99.08 / 99.81 / 99.87；错误隔离与有界重试有测试 |
-| 安全与隐私 | B | 边界文档清晰、敏感键审计与脱敏较强；但无存储加密，stateProtection 不是安全边界，敏感判定是键名启发式 |
-| 性能与体积 | B- | raw 114,616B / 120KB，余量 8,264B；仅 Node 基准，无真机；bench 回归门禁当前不可用 |
-| 兼容性 | B- | WebView/Skyline 宿主模拟通过；真实 DevTools/真机四组记录未完成；示例已人工确认可运行 |
-| 测试体系 | A- | 单测/集成/契约/类型/e2e 模拟齐全；缺真实设备、模糊测试、长稳与内存剖析 |
-| CI/CD 与供应链 | B- | CI 门禁强；部分 Actions 未 pin SHA；无 Dependabot/CodeQL；发布 workflow 门禁不完整 |
-| 文档与 API | A- | 文档完整、API 快照与类型测试强；LICENSE 署名需修正 |
-| 支持与运维 | B- | 有分级/SLA/EOL 文档；缺少可验证的专属支持联系人与生产可观测接入证据 |
-| 综合 | B / 条件性 | 受控试点可 Go；企业 GA 需关闭 P0 |
+| 维度           | 评级       | 结论                                                                                                 |
+| -------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| 功能完整性     | A-         | Store/集成/插件/安全/重置/竞态/指标均已落地；受限路径增量更新不在本版本范围                          |
+| 正确性与稳定性 | A-         | 63 suites / 1,141 tests；四维覆盖率 99.84 / 99.08 / 99.81 / 99.87；错误隔离与有界重试有测试          |
+| 安全与隐私     | B          | 边界文档清晰、敏感键审计与脱敏较强；但无存储加密，stateProtection 不是安全边界，敏感判定是键名启发式 |
+| 性能与体积     | B-         | raw 114,616B / 120KB，余量 8,264B；仅 Node 基准，无真机；bench 回归门禁当前不可用                    |
+| 兼容性         | B-         | WebView/Skyline 宿主模拟通过；真实 DevTools/真机四组记录未完成；示例已人工确认可运行                 |
+| 测试体系       | A-         | 单测/集成/契约/类型/e2e 模拟齐全；缺真实设备、模糊测试、长稳与内存剖析                               |
+| CI/CD 与供应链 | B-         | CI 门禁强；部分 Actions 未 pin SHA；无 Dependabot/CodeQL；发布 workflow 门禁不完整                   |
+| 文档与 API     | A-         | 文档完整、API 快照与类型测试强；LICENSE 署名需修正                                                   |
+| 支持与运维     | B-         | 有分级/SLA/EOL 文档；缺少可验证的专属支持联系人与生产可观测接入证据                                  |
+| 综合           | B / 条件性 | 受控试点可 Go；企业 GA 需关闭 P0                                                                     |
 
 ## 3. 已验证证据
 
 ### 3.1 测试与质量门禁
 
-| 检查 | 结果 |
-| --- | --- |
-| `pnpm run test:ci` | 63 suites / 1,141 tests 全部通过 |
-| 覆盖率 | statements 99.84% / branches 99.08% / functions 99.81% / lines 99.87% |
-| `coverage:manifest` | 7 个核心模块；pass=2 / exception=5 / fail=0；coverage-gap=0；例外 16 条（defensive 13 + unreachable 3） |
-| `typecheck` / `typecheck:tests` | 通过 |
-| `format:check` | 通过 |
-| `check:publish` | 4 个运行时入口 / 4 个类型声明 / 无意外 dist |
-| `check:boundary` | 主包 11 个源文件无分包反向引用 |
-| `check:privacy` | 37 个文件仅使用白名单内的 wx 接口 |
-| `check:repro` | 两次构建 35 个文件 sha256 全部一致 |
-| `api:report -- --check` | 58 个导出名与快照一致 |
-| e2e（host-smoke） | 46 项检查通过（App/Page/Component、持久化、Skyline 合并、分包/未迁移页） |
-| dual-renderer-smoke | WebView 41/41、Skyline 5/5（Node 宿主模拟）；真实四组记录仍 pending |
-| `pnpm audit --audit-level high` | 1 个 low（仅 dev 依赖 `deepmerge`，Jest 传递依赖；无运行时依赖） |
+| 检查                            | 结果                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm run test:ci`              | 63 suites / 1,141 tests 全部通过                                                                        |
+| 覆盖率                          | statements 99.84% / branches 99.08% / functions 99.81% / lines 99.87%                                   |
+| `coverage:manifest`             | 7 个核心模块；pass=2 / exception=5 / fail=0；coverage-gap=0；例外 16 条（defensive 13 + unreachable 3） |
+| `typecheck` / `typecheck:tests` | 通过                                                                                                    |
+| `format:check`                  | 通过                                                                                                    |
+| `check:publish`                 | 4 个运行时入口 / 4 个类型声明 / 无意外 dist                                                             |
+| `check:boundary`                | 主包 11 个源文件无分包反向引用                                                                          |
+| `check:privacy`                 | 37 个文件仅使用白名单内的 wx 接口                                                                       |
+| `check:repro`                   | 两次构建 35 个文件 sha256 全部一致                                                                      |
+| `api:report -- --check`         | 58 个导出名与快照一致                                                                                   |
+| e2e（host-smoke）               | 46 项检查通过（App/Page/Component、持久化、Skyline 合并、分包/未迁移页）                                |
+| dual-renderer-smoke             | WebView 41/41、Skyline 5/5（Node 宿主模拟）；真实四组记录仍 pending                                     |
+| `pnpm audit --audit-level high` | 1 个 low（仅 dev 依赖 `deepmerge`，Jest 传递依赖；无运行时依赖）                                        |
 
 ### 3.2 体积与发布产物
 
-| 项目 | 数值 |
-| --- | --- |
-| dist-weapp raw | 114,616B（111.9 KiB） |
-| 硬预算 | 120KB = 122,880B；余量 8,264B（约 6.7%） |
-| gzip | 48,394B |
-| 核心入口闭包 | 95,517B raw / 39,378B gzip |
-| types | 105,756B / 37 文件 |
-| npm pack | 约 80,612B 压缩 / 236,139B 解包 / 75 文件 |
-| runtime dependencies | 0 |
+| 项目                 | 数值                                      |
+| -------------------- | ----------------------------------------- |
+| dist-weapp raw       | 114,616B（111.9 KiB）                     |
+| 硬预算               | 120KB = 122,880B；余量 8,264B（约 6.7%）  |
+| gzip                 | 48,394B                                   |
+| 核心入口闭包         | 95,517B raw / 39,378B gzip                |
+| types                | 105,756B / 37 文件                        |
+| npm pack             | 约 80,612B 压缩 / 236,139B 解包 / 75 文件 |
+| runtime dependencies | 0                                         |
 
 ### 3.3 发布链路（本地 dry-run）
 
@@ -155,18 +155,18 @@ TallyStore 的工程基础明显高于一般小程序开源库：零运行时依
 
 ## 6. 观察项（P2）
 
-| 项 | 说明 | 建议 |
-| --- | --- | --- |
-| 状态保护默认 `warn` | 生产期非法直写默认只告警，不等于安全边界 | 企业接入建议显式设 `stateProtection.productionHandler='error'`，并把 `onError` 接监控 |
-| `getState()` 裸引用 | 调用方可绕过代理直接修改状态，文档已声明 | 业务侧禁止外传裸状态；需要只读副本用 `$snapshot()` |
-| 持久化为明文 | wx 本地存储明文，库不加密；敏感键审计是键名启发式 | 不落盘 token/密码/完整证件；敏感值在 action 内派生脱敏 |
-| 持久化降级 | wx 存储不可用时降级内存存储，重启会丢数据 | 生产接入监控 `onError('persistence')`；关键数据服务端兜底 |
-| 指标为可选 | 默认 sampleRate=0，不接 sink 就没有生产指标 | 生产接入 `metricsPlugin` + 自有监控 sink，关注 action→host 归因 |
-| 无真机性能/内存数据 | 现有基准仅 Node；无长稳/内存剖析 | 发布前补固定硬件与真机 P95/内存观察 |
-| CI 仅 Node 22 | 无 Node 20/24 或 OS 矩阵 | 如需支持更多开发环境，补最低版本矩阵；运行时不受影响 |
-| 无 fuzz/属性测试 | 状态代理、深合并、序列化边界复杂 | 对 Proxy/merge/序列化补属性测试或 fuzz |
-| 路径补丁不在范围 | 有界路径增量更新尚未实现 | 不要对客户承诺该能力；作为后续增强评估 |
-| 标签/提交签名 | v0.1.0 为 annotated tag，但未签名 | 企业供应链要求高时启用 signed tag/commit |
+| 项                  | 说明                                              | 建议                                                                                  |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 状态保护默认 `warn` | 生产期非法直写默认只告警，不等于安全边界          | 企业接入建议显式设 `stateProtection.productionHandler='error'`，并把 `onError` 接监控 |
+| `getState()` 裸引用 | 调用方可绕过代理直接修改状态，文档已声明          | 业务侧禁止外传裸状态；需要只读副本用 `$snapshot()`                                    |
+| 持久化为明文        | wx 本地存储明文，库不加密；敏感键审计是键名启发式 | 不落盘 token/密码/完整证件；敏感值在 action 内派生脱敏                                |
+| 持久化降级          | wx 存储不可用时降级内存存储，重启会丢数据         | 生产接入监控 `onError('persistence')`；关键数据服务端兜底                             |
+| 指标为可选          | 默认 sampleRate=0，不接 sink 就没有生产指标       | 生产接入 `metricsPlugin` + 自有监控 sink，关注 action→host 归因                       |
+| 无真机性能/内存数据 | 现有基准仅 Node；无长稳/内存剖析                  | 发布前补固定硬件与真机 P95/内存观察                                                   |
+| CI 仅 Node 22       | 无 Node 20/24 或 OS 矩阵                          | 如需支持更多开发环境，补最低版本矩阵；运行时不受影响                                  |
+| 无 fuzz/属性测试    | 状态代理、深合并、序列化边界复杂                  | 对 Proxy/merge/序列化补属性测试或 fuzz                                                |
+| 路径补丁不在范围    | 有界路径增量更新尚未实现                          | 不要对客户承诺该能力；作为后续增强评估                                                |
+| 标签/提交签名       | v0.1.0 为 annotated tag，但未签名                 | 企业供应链要求高时启用 signed tag/commit                                              |
 
 ## 7. Go / No-Go 结论
 
@@ -191,14 +191,14 @@ TallyStore 的工程基础明显高于一般小程序开源库：零运行时依
 
 ## 8. 建议关闭顺序
 
-| 顺序 | 动作 | 验收 |
-| --- | --- | --- |
-| 1 | 修 LICENSE/作者/品牌一致性 | tarball LICENSE 为 UnitSeek；`grep Paleocraft` 为空 |
-| 2 | 修 bench baseline 路径与数据 | `pnpm run bench:compare` 可执行；固定硬件报告归档 |
-| 3 | 补真实设备矩阵 | 四组记录通过；dual-renderer 状态从 pending 改为 pass |
-| 4 | 补 release workflow 门禁与 Actions pin | release dry-run 与 CI 同口径；供应链检查通过 |
-| 5 | 推送/发布/provenance | npm 版本、tarball sha、provenance、Release URL 可核验 |
-| 6 | 补支持窗口/Release Notes/联系人 | 企业采购材料齐全 |
+| 顺序 | 动作                                   | 验收                                                  |
+| ---- | -------------------------------------- | ----------------------------------------------------- |
+| 1    | 修 LICENSE/作者/品牌一致性             | tarball LICENSE 为 UnitSeek；`grep Paleocraft` 为空   |
+| 2    | 修 bench baseline 路径与数据           | `pnpm run bench:compare` 可执行；固定硬件报告归档     |
+| 3    | 补真实设备矩阵                         | 四组记录通过；dual-renderer 状态从 pending 改为 pass  |
+| 4    | 补 release workflow 门禁与 Actions pin | release dry-run 与 CI 同口径；供应链检查通过          |
+| 5    | 推送/发布/provenance                   | npm 版本、tarball sha、provenance、Release URL 可核验 |
+| 6    | 补支持窗口/Release Notes/联系人        | 企业采购材料齐全                                      |
 
 ## 9. 审查方法与限制
 

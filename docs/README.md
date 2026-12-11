@@ -4,9 +4,9 @@
 
 > `wiki/` 为本地文档（被 `.gitignore` 忽略，不入版本库）；`scripts/docs-lint.mjs` 对缺失 wiki 文档记 WARN，不阻断 CI。
 
-| 文档 | 说明 |
-| ---- | ---- |
-| [PRD](requirements/PRD.md) | 产品需求（版本化） |
+| 文档                                                                   | 说明                |
+| ---------------------------------------------------------------------- | ------------------- |
+| [PRD](requirements/PRD.md)                                             | 产品需求（版本化）  |
 | [企业就绪评审](requirements/ENTERPRISE-READINESS-REVIEW-2026-10-28.md) | 2026-10-28 评审记录 |
 
 ## 用户文档

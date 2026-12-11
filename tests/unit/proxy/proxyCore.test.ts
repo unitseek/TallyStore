@@ -3,6 +3,7 @@ import {
   bindMethodToOwner,
   createBoundMethodCache,
   createWriteTraps,
+  createProxyRegistry,
   createProxyCache,
   isBuiltinObject,
   isMapLike,
@@ -384,5 +385,20 @@ describe('proxyCore · createWriteTraps', () => {
     expect(Object.getOwnPropertyDescriptor(proxy, 'hidden')).toEqual({ value: 102, enumerable: false, writable: true, configurable: true })
     expect(Object.getOwnPropertyDescriptor(proxy, 'acc')).toEqual({ get: expect.any(Function), set: undefined, enumerable: false, configurable: true })
     expect(Object.getOwnPropertyDescriptor(proxy, 'missing')).toBeUndefined()
+  })
+})
+
+describe('proxyCore · createProxyRegistry', () => {
+  it('register / lookup 按代理身份工作；非对象与未登记对象返回 undefined', () => {
+    const registry = createProxyRegistry()
+    const target = { n: 1 }
+    const proxy = new Proxy(target, {})
+    expect(registry.lookup(proxy)).toBeUndefined()
+    registry.register(proxy, target)
+    expect(registry.lookup(proxy)).toBe(target)
+    expect(registry.lookup(target)).toBeUndefined()
+    expect(registry.lookup(1)).toBeUndefined()
+    expect(registry.lookup(null)).toBeUndefined()
+    expect(registry.lookup('x')).toBeUndefined()
   })
 })

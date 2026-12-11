@@ -11,6 +11,8 @@ import {
   bindMethodToOwner,
   createBoundMethodCache,
   createWriteTraps,
+  createProxyRegistry,
+  type ProxyRegistry,
   isBuiltinObject,
   isMapLike,
   isSetLike,
@@ -35,6 +37,8 @@ type CollectionTarget = Map<unknown, unknown> | Set<unknown>
 interface StateProxyOptions {
   protection: InternalStateProtectionConfig
   proxyCache: ProxyCache
+  /** 与脏跟踪层共用的代理登记表（缺省自建一份） */
+  proxyRegistry?: ProxyRegistry
   isInternalAccess: () => boolean
   /**
    * 非法直写的上报通道：生产期无论降级档位（error/warn/silent）都必须经此上报，
@@ -54,10 +58,10 @@ export class StateProxyManager<S extends State = State> {
   /** 类型化数组 mutator 拦截器缓存：按 (owner, key, 底层函数) 复用，保证 state.buf.fill === state.buf.fill */
   private readonly _typedArrayInterceptors: WeakMap<object, Map<string | symbol, { raw: unknown; interceptor: unknown }>> = new WeakMap()
   /**
-   * 代理 → 原始对象。Map/Set 的 has / get / delete / set / add 可能收到本管理器产出的
-   * 代理（如把 get 出来的值当 key），方法实现前必须先反查原始对象，否则内部槽位比较失败。
+   * 代理 → 原始对象（与脏跟踪层共用）。Map/Set 的 has / get / delete / set / add 可能收到任一层
+   * 产出的代理（如把 get 出来的值当 key），方法实现前必须先反查原始对象，否则内部槽位比较失败。
    */
-  private readonly _proxyTargets: WeakMap<object, object> = new WeakMap()
+  private readonly _proxyRegistry: ProxyRegistry
   /**
    * set 陷阱透传 receiver 时，引擎的 OrdinarySet 还会对 receiver 再走一次 [[DefineOwnProperty]]，
    * 即本管理器的 defineProperty 陷阱。这里记录正在执行的反射写入，避免同一次非法写重复上报。
@@ -67,6 +71,7 @@ export class StateProxyManager<S extends State = State> {
   constructor(options: StateProxyOptions) {
     this._protection = options.protection
     this._proxyCache = options.proxyCache
+    this._proxyRegistry = options.proxyRegistry ?? createProxyRegistry()
     this._isInternalAccess = options.isInternalAccess
     this._onIllegalMutation = options.onIllegalMutation
     // 处理器取值就地校验：配置可来自未类型化的 JS 调用方，落到默认分支会被静默升级为最严格模式
@@ -231,22 +236,21 @@ export class StateProxyManager<S extends State = State> {
     if (value === null || typeof value !== 'object') {
       return value
     }
-    // 值已是本管理器的代理（生产降级写入后遗留）：直接返回自身，不能再包一层，
-    // 否则代理套代理会破坏身份/集合查找并让路径与拦截重复
-    if (this._proxyTargets.has(value)) {
-      return value
-    }
-    const cached = this._proxyCache.get(value)
+    // 值已是代理（任一层产出的：本管理器的保护代理，或 action 内的脏跟踪代理）：先还原原始对象，
+    // 再走缓存包装——同一原始对象永远得到同一个保护代理（身份稳定），读出的绝不会是可写的脏跟踪代理
+    const registered = this._proxyRegistry.lookup(value)
+    const raw: object = registered !== undefined ? registered : value
+    const cached = this._proxyCache.get(raw)
     if (cached !== undefined) {
       return cached
     }
     // Map/Set 必须交给集合代理；其它内建对象原样返回（不做代理，也无需拼路径）
-    if (!isMapLike(value) && !isSetLike(value) && isBuiltinObject(value)) {
-      return value
+    if (!isMapLike(raw) && !isSetLike(raw) && isBuiltinObject(raw)) {
+      return raw
     }
     const childPath = this._joinChildPath(path, key, bracket)
-    const proxy = this._createChildProxy(value, childPath)
-    this._proxyCache.set(value, proxy)
+    const proxy = this._createChildProxy(raw, childPath)
+    this._proxyCache.set(raw, proxy)
     return proxy
   }
 
@@ -635,7 +639,7 @@ export class StateProxyManager<S extends State = State> {
     if (value === null || typeof value !== 'object') {
       return value
     }
-    return this._proxyTargets.get(value) ?? value
+    return this._proxyRegistry.lookup(value) ?? value
   }
 
   /**
@@ -644,12 +648,12 @@ export class StateProxyManager<S extends State = State> {
    * 破坏身份/集合查找。遍历与脏跟踪层共用 deepUnwrapContainers。
    */
   private _deepUnwrap(value: unknown, seen?: WeakSet<object>): unknown {
-    return deepUnwrapContainers(value, (entry) => this._proxyTargets.get(entry), seen)
+    return deepUnwrapContainers(value, (entry) => this._proxyRegistry.lookup(entry), seen)
   }
 
   /** 登记「代理 → 原始对象」，供 _unwrap 反查。 */
   private _rememberProxy(proxy: object, target: object): void {
-    this._proxyTargets.set(proxy, target)
+    this._proxyRegistry.register(proxy, target)
   }
 
   /** 处理非法状态修改 */

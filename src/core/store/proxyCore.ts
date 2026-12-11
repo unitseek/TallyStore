@@ -201,3 +201,23 @@ export function createWriteTraps<T extends object>(
     },
   }
 }
+
+/**
+ * 代理 → 原始对象的登记表：状态保护层与脏跟踪层共用同一份，
+ * 任一层产出的代理写进另一层管辖的容器时都能被解包成原始对象（不会把代理落进裸状态）。
+ */
+export interface ProxyRegistry {
+  register(proxy: object, target: object): void
+  /** 代理 → 原始对象；非对象或未登记的值返回 undefined */
+  lookup(value: unknown): object | undefined
+}
+
+export function createProxyRegistry(): ProxyRegistry {
+  const targets = new WeakMap<object, object>()
+  return {
+    register: (proxy, target) => {
+      targets.set(proxy, target)
+    },
+    lookup: (value) => (value !== null && typeof value === 'object' ? targets.get(value) : undefined),
+  }
+}

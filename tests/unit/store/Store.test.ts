@@ -1421,3 +1421,94 @@ describe('异步通知链的重入护栏', () => {
     store.destroy()
   })
 })
+
+describe('跨层代理解包（保护层 ↔ 脏跟踪层）', () => {
+  it('action 内把保护代理写进 this.state 的对象 / Map：裸状态里是原始对象', () => {
+    const store = createStore({
+      name: 'x-layer',
+      state: () => ({ child: { n: 1 }, box: null as unknown, map: new Map<string, unknown>() }),
+      actions: {
+        run() {
+          this.state.box = { nested: store.state.child }
+          this.state.map.set('k', store.state.child)
+        },
+      },
+    })
+    store.dispatch('run')
+    const raw = store.getState()
+    expect(raw.box).toEqual({ nested: raw.child })
+    expect((raw.box as { nested: unknown }).nested).toBe(raw.child)
+    expect(raw.map.get('k')).toBe(raw.child)
+    store.destroy()
+  })
+
+  it('action 内把此前取得的脏跟踪代理写进另一个键：裸状态里是原始对象（回归）', () => {
+    let captured: unknown
+    const store = createStore({
+      name: 'x-layer-dirty',
+      state: () => ({ a: null as unknown, b: { n: 1 } }),
+      actions: {
+        capture() {
+          captured = this.state.b
+        },
+        put() {
+          this.state.a = captured
+        },
+      },
+    })
+    store.dispatch('capture')
+    store.dispatch('put')
+    expect(store.getState().a).toBe(store.getState().b)
+    store.destroy()
+  })
+
+  it('经 setState 落库的脏跟踪代理：store.state 读出的是保护代理，写入仍被拦截', () => {
+    let captured: unknown
+    const store = createStore({
+      name: 'x-layer-read',
+      state: () => ({ a: null as unknown, b: { n: 1 } }),
+      actions: {
+        capture() {
+          captured = this.state.b
+        },
+      },
+    })
+    store.dispatch('capture')
+    store.setState('a', captured as { n: number })
+    const readBack = store.state.a as { n: number }
+    expect(readBack.n).toBe(1)
+    expect(() => {
+      readBack.n = 2
+    }).toThrow(/Direct mutation of state "a\.n"/)
+    expect(store.getState().b.n).toBe(1)
+    store.destroy()
+  })
+
+  it('生产 warn 档：保护层 set 陷阱写入脏跟踪代理时解包为原始对象', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      let captured: unknown
+      const store = createProdStore({
+        name: 'x-layer-prod',
+        stateProtection: { productionHandler: 'warn' },
+        state: () => ({ a: null as unknown, b: { n: 1 } }),
+        actions: {
+          capture() {
+            captured = this.state.b
+          },
+        },
+      })
+      store.dispatch('capture')
+      store.state.a = captured as { n: number }
+      expect(store.getState().a).toBe(store.getState().b)
+      store.destroy()
+    } finally {
+      warn.mockRestore()
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

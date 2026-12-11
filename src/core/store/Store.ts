@@ -20,7 +20,7 @@ import { findUnclonablePaths, ownEnumerableKeys } from '../utils/clone.js'
 import { findUnserializablePaths } from '../utils/serializable.js'
 
 import { StateProxyManager } from './StateProxy.js'
-import { createProxyCache } from './proxyCore.js'
+import { createProxyCache, createProxyRegistry, type ProxyRegistry } from './proxyCore.js'
 import { StoreNotifier } from './StoreNotifier.js'
 import { ActionManager, GetterManager } from './ActionManager.js'
 import { BatchManager } from './BatchManager.js'
@@ -62,6 +62,7 @@ function readOwnValue(target: object, key: string | symbol): unknown {
  */
 interface StateReplacementInternals<S extends State> {
   _state: S
+  _proxyRegistry: ProxyRegistry
   _dirtyProxyCache: DirtyTrackingCache
   _notifier: StoreNotifier<S>
   _dispatching: boolean
@@ -83,7 +84,7 @@ function commitStateReplacement<S extends State>(store: StateReplacementInternal
 
   // 清除所有 Proxy 缓存（状态保护 + 脏跟踪均需重建）
   store._rebuildStateProxyManager()
-  store._dirtyProxyCache = createDirtyTrackingCache()
+  store._dirtyProxyCache = createDirtyTrackingCache(store._proxyRegistry)
   // 整树替换：新键与被替换掉的旧键都视为已变更（后者是消失型变更）
   store._commitWrite([...previousKeys, ...(ownEnumerableKeys(store._state) as Array<keyof S>)])
 }
@@ -116,8 +117,14 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
   /** 状态保护启用标志（内联缓存） */
   private _stateProtectionEnabled: boolean
 
+  /**
+   * 代理 → 原始对象的登记表：状态保护层与脏跟踪层共用，随 Store 生命周期存在。
+   * 不随代理缓存重建：重建后旧代理仍可被解包（WeakMap 不持有代理，回收不受影响）。
+   */
+  private readonly _proxyRegistry: ProxyRegistry = createProxyRegistry()
+
   /** Action 脏跟踪代理缓存（代理与原对象双向映射；$replaceState 时重建） */
-  private _dirtyProxyCache: DirtyTrackingCache = createDirtyTrackingCache()
+  private _dirtyProxyCache: DirtyTrackingCache = createDirtyTrackingCache(this._proxyRegistry)
 
   public actions!: A
 
@@ -858,6 +865,7 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
     this._stateProxyManager = new StateProxyManager<S>({
       protection: this._stateProtection,
       proxyCache: createProxyCache(),
+      proxyRegistry: this._proxyRegistry,
       isInternalAccess: () => this._isInternalAccess,
       // 生产期非法直写无论降级档位都经 onError 上报（silent 只关 console）
       onIllegalMutation: (error) => this._hooks.emit('onError', error, 'stateProtection'),

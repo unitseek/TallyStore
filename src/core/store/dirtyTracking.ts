@@ -7,13 +7,14 @@
  * - 访问器取出的对象无法确定归属，同样走全量兜底。
  * - 类实例的方法体无法细粒度归因，调用时按所属顶层键上报；访问器取出的对象仍走全量兜底。
  */
-import { isBuiltinObject, isMapLike, isSetLike, lockedOwnValue, createWriteTraps } from './proxyCore.js'
+import { isBuiltinObject, isMapLike, isSetLike, lockedOwnValue, createWriteTraps, createProxyRegistry, type ProxyRegistry } from './proxyCore.js'
 import { isIndexKey } from '../utils/clone.js'
 import { deepUnwrapContainers } from '../utils/deepUnwrap.js'
 
 export interface DirtyTrackingCache {
   proxies: WeakMap<object, object>
-  targets: WeakMap<object, object>
+  /** 与状态保护层共用的代理登记表（代理 → 原始对象） */
+  registry: ProxyRegistry
   /** 原始对象 → 归属标记（顶层键 / 根 / 多路径可达） */
   owners: WeakMap<object, OwnerMark>
 }
@@ -39,8 +40,8 @@ function isSameDataDescriptor(before: PropertyDescriptor | undefined, next: Prop
   )
 }
 
-export function createDirtyTrackingCache(): DirtyTrackingCache {
-  return { proxies: new WeakMap(), targets: new WeakMap(), owners: new WeakMap() }
+export function createDirtyTrackingCache(registry?: ProxyRegistry): DirtyTrackingCache {
+  return { proxies: new WeakMap(), registry: registry ?? createProxyRegistry(), owners: new WeakMap() }
 }
 
 /** 复用同一对象的代理；写入时通过 onMutate 上报受影响的顶层键。 */
@@ -55,13 +56,13 @@ export function createDirtyTrackingProxy(
   if (cachedRoot) return cachedRoot
 
   const isObject = (value: unknown): value is object => value !== null && typeof value === 'object'
-  const unwrap = (value: unknown): unknown => (isObject(value) ? (cache.targets.get(value) ?? value) : value)
+  const unwrap = (value: unknown): unknown => (isObject(value) ? (cache.registry.lookup(value) ?? value) : value)
   /**
    * 递归解包容器内的代理：赋值目标容器（数组/纯对象/Map/Set）里可能夹带本缓存的
    * 代理（如 `proxy.list = [childProxy]`），直接写进裸状态会让序列化/原生桥接/=== 身份比较
    * 看到代理。遍历实现与状态保护层共用 deepUnwrapContainers，只有代理反查方式不同。
    */
-  const deepUnwrap = (value: unknown, seen?: WeakSet<object>): unknown => deepUnwrapContainers(value, (entry) => cache.targets.get(entry), seen)
+  const deepUnwrap = (value: unknown, seen?: WeakSet<object>): unknown => deepUnwrapContainers(value, (entry) => cache.registry.lookup(entry), seen)
   const allKeys = (): PropertyKey[] => Reflect.ownKeys(root)
 
   const markOwner = (target: object, owner: OwnerMark | undefined): void => {
@@ -155,7 +156,7 @@ export function createDirtyTrackingProxy(
     if (cached) return cached
     const proxy = collection ? createCollectionProxy(target as Map<unknown, unknown> | Set<unknown>) : createObjectProxy(target)
     cache.proxies.set(target, proxy)
-    cache.targets.set(proxy, target)
+    cache.registry.register(proxy, target)
     return proxy
   }
 

@@ -7,7 +7,7 @@
  * - 访问器取出的对象无法确定归属，同样走全量兜底。
  * - 类实例的方法体无法细粒度归因，调用时按所属顶层键上报；访问器取出的对象仍走全量兜底。
  */
-import { isBuiltinObject, isMapLike, isSetLike, lockedOwnValue } from './proxyCore.js'
+import { isBuiltinObject, isMapLike, isSetLike, lockedOwnValue, createWriteTraps } from './proxyCore.js'
 import { isIndexKey } from '../utils/clone.js'
 import { deepUnwrapContainers } from '../utils/deepUnwrap.js'
 
@@ -159,6 +159,63 @@ export function createDirtyTrackingProxy(
     return proxy
   }
 
+  /**
+   * 对象代理与集合自定义属性共用的写陷阱（骨架在 proxyCore.createWriteTraps）：
+   * 差异只在「引入新值时的归属登记」与「描述符子值的归属」——对象按持有者归属，集合按集合自身。
+   */
+  const makeWriteTraps = (
+    assign: (holder: object, value: unknown, key: OwnerKey) => void,
+    wrapChild: (holder: object, key: PropertyKey, value: unknown) => unknown,
+  ) =>
+    createWriteTraps<object>({
+      selfPath: '',
+      formatPath: () => '',
+      beforeWrite: () => {
+        beforeWrite?.()
+      },
+      captureBefore: (op, obj, key) => {
+        if (op === 'set' || op === 'defineProperty') return Object.getOwnPropertyDescriptor(obj, key as PropertyKey)
+        if (op === 'delete') return Object.prototype.hasOwnProperty.call(obj, key as PropertyKey)
+        return undefined
+      },
+      afterWrite: (op, obj, key, value, before) => {
+        const ownerKey = key as OwnerKey
+        switch (op) {
+          case 'set': {
+            const descriptor = before as PropertyDescriptor | undefined
+            // 等值写入不算变更：与 setState / $patch 的 Object.is 短路同口径，
+            // 否则 onlyOnChange 会被「重置为同值」的写入误触发。访问器 / 继承属性无法判定等值，照常上报
+            if (descriptor !== undefined && 'value' in descriptor && Object.is(descriptor.value, value)) return
+            // 任意层级的赋值都可能引入新别名：根级用本次键，嵌套层级用持有者的归属键。
+            // 与既有归属冲突时标记 ambiguous，之后经共享对象的写入保守上报全部顶层键（宁多报，不漏报）
+            assign(obj, value, ownerKey)
+            report(obj, ownerKey)
+            return
+          }
+          case 'delete':
+            // 删除不存在的键（含继承属性）没有效果，不算变更
+            if (before === true) report(obj, ownerKey)
+            return
+          case 'defineProperty':
+            if (!isSameDataDescriptor(before as PropertyDescriptor | undefined, value as PropertyDescriptor)) report(obj, ownerKey)
+            return
+          default:
+            // 原型 / 可扩展性变更改的是对象本身而非某个键：按持有者归属上报，根对象走全量
+            report(obj)
+        }
+      },
+      unwrap: deepUnwrap,
+      // 不可配置且不可写的锁定值必须原样返回（Proxy 不变量）；其余与 get 的自有属性分支同口径包装
+      wrapDescriptorValue: (obj, key, value) => (lockedOwnValue(obj, key).locked ? value : wrapChild(obj, key, value)),
+    })
+
+  const objectWriteTraps = makeWriteTraps(
+    (holder, value, key) => {
+      if (isObject(value)) markOwner(value, holder === root ? key : ownerOf(holder))
+    },
+    (holder, key, value) => wrap(value, childOwner(holder, key)),
+  )
+
   const createObjectProxy = (target: object): object => {
     const array = Array.isArray(target)
     const prototype = Object.getPrototypeOf(target)
@@ -200,60 +257,7 @@ export function createDirtyTrackingProxy(
         if (!isObject(raw)) return raw
         return wrap(raw, childOwner(obj, key))
       },
-      set(obj, key, next) {
-        beforeWrite?.()
-        const value = deepUnwrap(next)
-        // 等值写入不算变更：与 setState / $patch 的 Object.is 短路同口径，
-        // 否则 onlyOnChange 会被「重置为同值」的写入误触发。访问器 / 继承属性无法判定等值，照常上报
-        const before = Object.getOwnPropertyDescriptor(obj, key)
-        const success = Reflect.set(obj, key, value)
-        if (success && !(before !== undefined && 'value' in before && Object.is(before.value, value))) {
-          // 任意层级的赋值都可能引入新别名：根级用本次键，嵌套层级用持有者的归属键。
-          // 与既有归属冲突时标记 ambiguous，之后经共享对象的写入保守上报全部顶层键（宁多报，不漏报）
-          if (isObject(value)) {
-            markOwner(value, obj === root ? (key as OwnerKey) : ownerOf(obj))
-          }
-          report(obj, key)
-        }
-        return success
-      },
-      deleteProperty(obj, key) {
-        beforeWrite?.()
-        // 删除不存在的键（含继承属性）没有效果，不算变更
-        const had = Object.prototype.hasOwnProperty.call(obj, key)
-        const success = Reflect.deleteProperty(obj, key)
-        if (success && had) report(obj, key)
-        return success
-      },
-      defineProperty(obj, key, descriptor) {
-        beforeWrite?.()
-        const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
-        const before = Object.getOwnPropertyDescriptor(obj, key)
-        const success = Reflect.defineProperty(obj, key, normalized)
-        if (success && !isSameDataDescriptor(before, normalized)) report(obj, key)
-        return success
-      },
-      setPrototypeOf(obj, proto) {
-        beforeWrite?.()
-        const success = Reflect.setPrototypeOf(obj, proto)
-        // 原型变更改的是对象本身而非某个键：按持有者归属上报，根对象走全量
-        if (success) report(obj)
-        return success
-      },
-      preventExtensions(obj) {
-        beforeWrite?.()
-        const success = Reflect.preventExtensions(obj)
-        if (success) report(obj)
-        return success
-      },
-      getOwnPropertyDescriptor(obj, key) {
-        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
-        // 访问器描述符没有 value；不可配置且不可写的锁定值必须原样返回（Proxy 不变量）。
-        // 其余标志位逐字保留：Object.keys / JSON.stringify / 展开都靠 enumerable 判定
-        if (!descriptor || !('value' in descriptor) || lockedOwnValue(obj, key).locked) return descriptor
-        const wrapped = wrap(descriptor.value, childOwner(obj, key))
-        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
-      },
+      ...objectWriteTraps,
     })
   }
 
@@ -268,8 +272,15 @@ export function createDirtyTrackingProxy(
     const markAssigned = (holder: object, value: unknown): void => {
       if (isObject(value)) markOwner(value, collectionOwner(holder))
     }
+    const collectionWriteTraps = makeWriteTraps(
+      (holder, value) => {
+        markAssigned(holder, value)
+      },
+      (holder, _key, value) => wrap(value, collectionOwner(holder)),
+    )
+
     const proxy: object = new Proxy(target, {
-      get(obj, key) {
+      get(obj: Map<unknown, unknown> | Set<unknown>, key: string | symbol) {
         // Proxy 不变量：不可配置且不可写的自有数据属性必须原样返回
         const locked = lockedOwnValue(obj, key)
         if (locked.locked) return locked.value
@@ -392,52 +403,7 @@ export function createDirtyTrackingProxy(
         methods.set(key, { raw, fn: bound })
         return bound
       },
-      set(obj, key, next) {
-        beforeWrite?.()
-        // 集合自定义属性写入此前完全逃逸脏跟踪：值递归解包后落库并上报（等值写入不上报）
-        const value = deepUnwrap(next)
-        const before = Object.getOwnPropertyDescriptor(obj, key)
-        const success = Reflect.set(obj, key, value)
-        if (success && !(before !== undefined && 'value' in before && Object.is(before.value, value))) {
-          markAssigned(obj, value)
-          report(obj, key)
-        }
-        return success
-      },
-      deleteProperty(obj, key) {
-        beforeWrite?.()
-        const had = Object.prototype.hasOwnProperty.call(obj, key)
-        const success = Reflect.deleteProperty(obj, key)
-        if (success && had) report(obj, key)
-        return success
-      },
-      defineProperty(obj, key, descriptor) {
-        beforeWrite?.()
-        const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
-        const before = Object.getOwnPropertyDescriptor(obj, key)
-        const success = Reflect.defineProperty(obj, key, normalized)
-        if (success && !isSameDataDescriptor(before, normalized)) report(obj, key)
-        return success
-      },
-      setPrototypeOf(obj, proto) {
-        beforeWrite?.()
-        const success = Reflect.setPrototypeOf(obj, proto)
-        if (success) report(obj)
-        return success
-      },
-      preventExtensions(obj) {
-        beforeWrite?.()
-        const success = Reflect.preventExtensions(obj)
-        if (success) report(obj)
-        return success
-      },
-      getOwnPropertyDescriptor(obj, key) {
-        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
-        if (!descriptor || !('value' in descriptor) || lockedOwnValue(obj, key).locked) return descriptor
-        // 描述符只涉及自有属性，与 get 的自有属性分支同口径
-        const wrapped = wrap(descriptor.value, collectionOwner(obj))
-        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
-      },
+      ...collectionWriteTraps,
     })
     return proxy
   }

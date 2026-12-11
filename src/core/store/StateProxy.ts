@@ -10,6 +10,7 @@ import {
   ARRAY_MUTATING_METHODS,
   bindMethodToOwner,
   createBoundMethodCache,
+  createWriteTraps,
   isBuiltinObject,
   isMapLike,
   isSetLike,
@@ -117,72 +118,57 @@ export class StateProxyManager<S extends State = State> {
     wrapOwnValue: (obj: T, key: string | symbol, value: unknown) => unknown,
   ): Pick<ProxyHandler<T>, 'set' | 'deleteProperty' | 'defineProperty' | 'setPrototypeOf' | 'preventExtensions' | 'getOwnPropertyDescriptor'> {
     const self = this
-    return {
-      set(obj: T, key: string | symbol, value: unknown, receiver: object): boolean {
-        if (!self._isInternalAccess()) {
-          // 拒绝路径总是抛错；生产 warn/silent 处理后交给底层去写
-          self._handleIllegalMutation(formatPath(key), value)
-        }
-        // 解包：本管理器产出的代理值不得写进裸状态（否则后续读取会二次包装、破坏对象身份与集合查找）；
-        // receiver 必须透传：原型 setter 的 this 保持为代理，setter 内部的写入同样受陷阱保护
-        self._forwardedSets.push({ target: obj, key })
-        try {
-          // Reflect.set 而非裸赋值：写陷阱必须如实报告底层是否写成功（目标被冻结/不可写时）
-          // 降级写入前递归解包容器内夹带的代理
-          return Reflect.set(obj, key, self._deepUnwrap(value), receiver)
-        } finally {
-          self._forwardedSets.pop()
+    return createWriteTraps<T>({
+      selfPath,
+      formatPath,
+      beforeWrite(op, obj, key, value) {
+        // 内部访问（写入口经 _withInternalAccess）不拦截
+        if (self._isInternalAccess()) return
+        // 拒绝路径总是抛错；生产 warn/silent 处理后交给底层去写
+        switch (op) {
+          case 'set':
+            self._handleIllegalMutation(formatPath(key as string | symbol), value)
+            return
+          case 'delete':
+            self._handleIllegalMutation(formatPath(key as string | symbol), undefined, 'delete')
+            return
+          case 'defineProperty': {
+            // set 陷阱透传 receiver 后，OrdinarySet 会再触发一次 defineProperty：那是同一次写入的
+            // 反射步骤，不得重复上报（否则生产 warn/silent 一次非法写入会产生两条告警）
+            if (self._isForwardedSet(obj, key as string | symbol)) return
+            // 访问器描述符没有 value 字段，按描述符种类给出可辨识的占位说明
+            const descriptor = value as PropertyDescriptor
+            const attempted =
+              'value' in descriptor
+                ? descriptor.value
+                : '[accessor descriptor: get=' + String(typeof descriptor.get === 'function') + ', set=' + String(typeof descriptor.set === 'function') + ']'
+            self._handleIllegalMutation(formatPath(key as string | symbol), attempted, 'defineProperty')
+            return
+          }
+          case 'setPrototypeOf':
+            self._handleIllegalMutation(selfPath, value, 'setPrototypeOf')
+            return
+          case 'preventExtensions':
+            self._handleIllegalMutation(selfPath, undefined, 'preventExtensions')
+            return
         }
       },
-      deleteProperty(obj: T, key: string | symbol): boolean {
-        if (!self._isInternalAccess()) {
-          self._handleIllegalMutation(formatPath(key), undefined, 'delete')
-        }
-        // 不可配置属性上 delete 会失败，恒返回 true 违反 Proxy 不变量
-        return Reflect.deleteProperty(obj, key)
+      beginWrite(op, obj, key) {
+        // receiver 必须透传（passReceiver）：原型 setter 的 this 保持为代理，setter 内部的写入同样受陷阱保护
+        if (op === 'set') self._forwardedSets.push({ target: obj, key: key as string | symbol })
       },
-      defineProperty(obj: T, key: string | symbol, descriptor: PropertyDescriptor): boolean {
-        // set 陷阱透传 receiver 后，OrdinarySet 会再触发一次 defineProperty：那是同一次写入的
-        // 反射步骤，不得重复上报（否则生产 warn/silent 一次非法写入会产生两条告警）
-        const forwarded = self._isForwardedSet(obj, key)
-        if (!self._isInternalAccess() && !forwarded) {
-          // 访问器描述符没有 value 字段，按描述符种类给出可辨识的占位说明
-          const attempted =
-            'value' in descriptor
-              ? descriptor.value
-              : '[accessor descriptor: get=' + String(typeof descriptor.get === 'function') + ', set=' + String(typeof descriptor.set === 'function') + ']'
-          self._handleIllegalMutation(formatPath(key), attempted, 'defineProperty')
-        }
-        // 降级写入同样可能携带嵌套代理；receiver 反射步骤的值已由 set 陷阱解包，
-        // 这里跳过二次全树遍历
-        const normalized = 'value' in descriptor && !forwarded ? { ...descriptor, value: self._deepUnwrap(descriptor.value) } : descriptor
-        return Reflect.defineProperty(obj, key, normalized)
+      finallyWrite(op) {
+        if (op === 'set') self._forwardedSets.pop()
       },
-      setPrototypeOf(obj: T, proto: object | null): boolean {
-        if (!self._isInternalAccess()) {
-          self._handleIllegalMutation(selfPath, proto, 'setPrototypeOf')
-        }
-        // 目标不可扩展且原型不同时 Reflect.setPrototypeOf 返回 false：恒返回 true 会违反 Proxy 不变量
-        return Reflect.setPrototypeOf(obj, proto)
+      // 解包：本管理器产出的代理值不得写进裸状态（否则后续读取会二次包装、破坏对象身份与集合查找）
+      unwrap: (value) => self._deepUnwrap(value),
+      rewriteDescriptor(obj, key, descriptor) {
+        // 降级写入同样可能携带嵌套代理；receiver 反射步骤的值已由 set 陷阱解包，这里跳过二次全树遍历
+        return 'value' in descriptor && !self._isForwardedSet(obj, key) ? { ...descriptor, value: self._deepUnwrap(descriptor.value) } : descriptor
       },
-      preventExtensions(obj: T): boolean {
-        if (!self._isInternalAccess()) {
-          self._handleIllegalMutation(selfPath, undefined, 'preventExtensions')
-        }
-        // 只有目标真的变为不可扩展才可返回 true（Proxy 不变量）
-        return Reflect.preventExtensions(obj)
-      },
-      getOwnPropertyDescriptor(obj: T, key: string | symbol): PropertyDescriptor | undefined {
-        const descriptor = Reflect.getOwnPropertyDescriptor(obj, key)
-        // 访问器描述符没有 value 字段；不可配置且不可写的锁定值由 wrapOwnValue 内的不变量检查原样返回。
-        // 其余标志位必须逐字保留：Object.keys / JSON.stringify / 展开都靠 enumerable 判定
-        if (!descriptor || !('value' in descriptor)) {
-          return descriptor
-        }
-        const wrapped = wrapOwnValue(obj, key, descriptor.value)
-        return wrapped === descriptor.value ? descriptor : { ...descriptor, value: wrapped }
-      },
-    }
+      passReceiver: true,
+      wrapDescriptorValue: wrapOwnValue,
+    })
   }
 
   /** 创建深层 Proxy（递归保护嵌套对象） */

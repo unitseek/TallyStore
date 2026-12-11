@@ -188,3 +188,51 @@ describe(' 开发期行为不受影响', () => {
     store.destroy()
   })
 })
+
+describe.each(['error', 'warn', 'silent'] as const)(' 生产期 %s 档 delete / defineProperty 直写', (handler) => {
+  it('delete 与 defineProperty 各上报一次，按档位决定是否抛错', async () => {
+    const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = await makeProductionStore(handler)
+    const onError = jest.fn()
+    store.hooks.on('onError', onError)
+    const stateProxy = store.state as Record<string, unknown>
+
+    const attempts: Array<[string, () => void]> = [
+      [
+        'delete',
+        () => {
+          delete stateProxy.nested
+        },
+      ],
+      [
+        'defineProperty',
+        () => {
+          Object.defineProperty(stateProxy, 'extra', { value: 1, writable: true, enumerable: true, configurable: true })
+        },
+      ],
+    ]
+    for (const [operation, attempt] of attempts) {
+      onError.mockClear()
+      if (handler === 'error') {
+        expect(attempt).toThrow(/Direct mutation of state/)
+      } else {
+        attempt()
+      }
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect((onError.mock.calls[0][0] as Error).message).toContain('Operation: ' + operation)
+      expect(onError.mock.calls[0][1]).toBe('stateProtection')
+    }
+    // 降级档位：写入交给底层完成（delete 生效、extra 被定义）
+    if (handler !== 'error') {
+      expect(store.getState()).toEqual({ count: 0, extra: 1 })
+    }
+    if (handler === 'silent') {
+      expect(consoleWarn).not.toHaveBeenCalled()
+    }
+    if (handler === 'warn') {
+      expect(consoleWarn).toHaveBeenCalledTimes(2)
+    }
+    consoleWarn.mockRestore()
+    store.destroy()
+  })
+})

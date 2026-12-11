@@ -10,6 +10,7 @@ on:
       - 'CHANGELOG.md'
       - 'docs/**'
       - 'scripts/check-module-docs.mjs'
+      - 'scripts/check-module-docs-guard.mjs'
       - 'scripts/module-docs.config.json'
       - '.github/workflows/module-docs.yml'
 
@@ -24,5 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Module docs guard (module must be registered)
+        run: node scripts/check-module-docs-guard.mjs --module . --config scripts/module-docs.config.json
       - name: Module docs check (strict)
         run: node scripts/check-module-docs.mjs --module . --strict --config scripts/module-docs.config.json

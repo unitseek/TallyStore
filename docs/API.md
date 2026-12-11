@@ -204,6 +204,9 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
 - `isStateProtectionEnabled(): boolean` / `setStateProtection(enabled): void` /
   `getStateProtectionConfig(): Readonly<StateProtectionOptions>`：状态保护开关与配置
 - `destroy(): void`：卸载插件与订阅；幂等，重复调用无副作用
+- **destroy 后的写入**：所有写入形态一致抛错——`setState` / `$patch` / `$replaceState` / `$restore` /
+  `dispatch` / `store.actions.x()` / action 内的 `this.state` 写入（含数组、Map / Set 变异与描述符、原型操作）；
+  读取 `store.state` / `getState()` 不受影响
 
 ### 通知与脏键
 

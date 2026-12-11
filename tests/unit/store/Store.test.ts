@@ -1084,3 +1084,93 @@ describe('等值写入不算变更（onlyOnChange）', () => {
     store.destroy()
   })
 })
+
+describe('destroy 后的 action 写入', () => {
+  type Ctx = { state: { n: number; list: number[]; map: Map<string, number>; obj: { a: number } } }
+
+  it('在途异步 action：destroy 后 this.state 写入抛错且不落地', async () => {
+    const store = createStore({
+      name: 'm4',
+      state: () => ({ n: 0 }),
+      actions: {
+        async slow() {
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          this.state.n = 99
+        },
+      },
+    })
+    const pending = store.dispatch('slow')
+    store.destroy()
+    await expect(pending).rejects.toThrow(/Cannot write state on a destroyed Store/)
+    expect(store.getState().n).toBe(0)
+  })
+
+  it('destroy 后 this.state 的各写入形态一致抛错，状态未变；读取仍可用', () => {
+    let ctx: Ctx | null = null
+    const store = createStore({
+      name: 'm4-forms',
+      state: () => ({ n: 0, list: [1], map: new Map<string, number>(), obj: { a: 1 } }),
+      actions: {
+        capture() {
+          ctx = this as unknown as Ctx
+        },
+      },
+    })
+    store.dispatch('capture')
+    store.destroy()
+    const attempts: Array<() => unknown> = [
+      () => (ctx!.state.n = 1),
+      () => ctx!.state.list.push(2),
+      () => ctx!.state.map.set('k', 1),
+      () => Reflect.deleteProperty(ctx!.state, 'n'),
+      () => Object.defineProperty(ctx!.state, 'n', { value: 2 }),
+      () => Object.setPrototypeOf(ctx!.state.obj, null),
+    ]
+    for (const attempt of attempts) {
+      expect(attempt).toThrow(/Cannot write state on a destroyed Store/)
+    }
+    expect(store.getState()).toEqual({ n: 0, list: [1], map: new Map(), obj: { a: 1 } })
+    expect(ctx!.state.n).toBe(0)
+  })
+
+  it('与 setState 同口径（回归）：destroy 后 setState / dispatch 仍抛错', () => {
+    const store = createStore({
+      name: 'm4-regression',
+      state: () => ({ n: 0 }),
+      actions: {
+        run() {
+          this.state.n = 1
+        },
+      },
+    })
+    store.destroy()
+    expect(() => store.setState('n', 1)).toThrow(/Cannot call setState on a destroyed Store/)
+    expect(() => store.dispatch('run')).toThrow(/Cannot call dispatch on a destroyed Store/)
+    expect(store.getState().n).toBe(0)
+  })
+
+  it('生产模式同样抛错', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      let ctx: Ctx | null = null
+      const store = createProdStore({
+        name: 'm4-prod',
+        state: () => ({ n: 0, list: [], map: new Map<string, number>(), obj: { a: 1 } }),
+        actions: {
+          capture() {
+            ctx = this as unknown as Ctx
+          },
+        },
+      })
+      store.dispatch('capture')
+      store.destroy()
+      expect(() => (ctx!.state.n = 1)).toThrow(/Cannot write state on a destroyed Store/)
+      expect(store.getState().n).toBe(0)
+    } finally {
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

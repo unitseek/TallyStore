@@ -867,15 +867,25 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
 
   /** 创建允许写入的脏跟踪代理（实现已拆至 ./dirtyTracking.js） */
   private _createDirtyTrackingProxy(target: object): object {
-    return createDirtyTrackingProxy(target, this._dirtyProxyCache, (rootKeys) => {
-      this._notifier.bumpMutation()
-      this._notifier.markDirty(rootKeys)
-      // 事务外（await 续段、回调式续段）的写入必须与 setState 同口径即时通知；
-      // dispatch 同步段与 batch 内仍由各自收尾统一补发
-      if (!this._dispatching && !this._batchManager.isInBatch) {
-        this._scheduleNotify()
-      }
-    })
+    return createDirtyTrackingProxy(
+      target,
+      this._dirtyProxyCache,
+      (rootKeys) => {
+        this._notifier.bumpMutation()
+        this._notifier.markDirty(rootKeys)
+        // 事务外（await 续段、回调式续段）的写入必须与 setState 同口径即时通知；
+        // dispatch 同步段与 batch 内仍由各自收尾统一补发
+        if (!this._dispatching && !this._batchManager.isInBatch) {
+          this._scheduleNotify()
+        }
+      },
+      () => {
+        // destroy 之后任何写入形态都必须与 setState 同口径抛错：写陷阱在落地前先过这道守卫
+        if (this._destroyed) {
+          throw new Error('[TallyStore] Cannot write state on a destroyed Store')
+        }
+      },
+    )
   }
 
   /** 批量结束通知：onlyOnChange 模式下批量期间无任何变更则跳过 */

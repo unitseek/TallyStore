@@ -44,7 +44,13 @@ export function createDirtyTrackingCache(): DirtyTrackingCache {
 }
 
 /** 复用同一对象的代理；写入时通过 onMutate 上报受影响的顶层键。 */
-export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache, onMutate: (rootKeys: Iterable<PropertyKey>) => void): object {
+export function createDirtyTrackingProxy(
+  root: object,
+  cache: DirtyTrackingCache,
+  onMutate: (rootKeys: Iterable<PropertyKey>) => void,
+  /** 每次写入落地前的守卫：抛错即阻止写入（Store 用它拒绝 destroy 之后的写入） */
+  beforeWrite?: () => void,
+): object {
   const cachedRoot = cache.proxies.get(root)
   if (cachedRoot) return cachedRoot
 
@@ -171,6 +177,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
           const cached = methods.get(key)
           if (cached !== undefined && cached.raw === raw) return cached.invoke
           const invoke = (...args: unknown[]): unknown => {
+            beforeWrite?.()
             report(obj)
             const result = Reflect.apply(
               raw,
@@ -194,6 +201,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return wrap(raw, childOwner(obj, key))
       },
       set(obj, key, next) {
+        beforeWrite?.()
         const value = deepUnwrap(next)
         // 等值写入不算变更：与 setState / $patch 的 Object.is 短路同口径，
         // 否则 onlyOnChange 会被「重置为同值」的写入误触发。访问器 / 继承属性无法判定等值，照常上报
@@ -210,6 +218,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       deleteProperty(obj, key) {
+        beforeWrite?.()
         // 删除不存在的键（含继承属性）没有效果，不算变更
         const had = Object.prototype.hasOwnProperty.call(obj, key)
         const success = Reflect.deleteProperty(obj, key)
@@ -217,6 +226,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       defineProperty(obj, key, descriptor) {
+        beforeWrite?.()
         const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
         const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.defineProperty(obj, key, normalized)
@@ -224,12 +234,14 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       setPrototypeOf(obj, proto) {
+        beforeWrite?.()
         const success = Reflect.setPrototypeOf(obj, proto)
         // 原型变更改的是对象本身而非某个键：按持有者归属上报，根对象走全量
         if (success) report(obj)
         return success
       },
       preventExtensions(obj) {
+        beforeWrite?.()
         const success = Reflect.preventExtensions(obj)
         if (success) report(obj)
         return success
@@ -278,6 +290,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
 
         if (key === 'set' && isMapLike(obj)) {
           const fn = (entryKey: unknown, value: unknown) => {
+            beforeWrite?.()
             // 容器内嵌代理递归解包
             const rawKey = deepUnwrap(entryKey)
             const rawValue = deepUnwrap(value)
@@ -295,6 +308,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         }
         if (key === 'add' && isSetLike(obj)) {
           const fn = (value: unknown) => {
+            beforeWrite?.()
             const rawValue = deepUnwrap(value)
             markAssigned(obj, rawValue)
             // 已存在的成员再 add 一次不算变更
@@ -308,6 +322,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         }
         if (key === 'delete') {
           const fn = (value: unknown) => {
+            beforeWrite?.()
             const deleted = obj.delete(unwrap(value))
             if (deleted) report(obj)
             return deleted
@@ -317,6 +332,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         }
         if (key === 'clear') {
           const fn = () => {
+            beforeWrite?.()
             const changed = obj.size > 0
             obj.clear()
             if (changed) report(obj)
@@ -377,6 +393,7 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return bound
       },
       set(obj, key, next) {
+        beforeWrite?.()
         // 集合自定义属性写入此前完全逃逸脏跟踪：值递归解包后落库并上报（等值写入不上报）
         const value = deepUnwrap(next)
         const before = Object.getOwnPropertyDescriptor(obj, key)
@@ -388,12 +405,14 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       deleteProperty(obj, key) {
+        beforeWrite?.()
         const had = Object.prototype.hasOwnProperty.call(obj, key)
         const success = Reflect.deleteProperty(obj, key)
         if (success && had) report(obj, key)
         return success
       },
       defineProperty(obj, key, descriptor) {
+        beforeWrite?.()
         const normalized = 'value' in descriptor ? { ...descriptor, value: deepUnwrap(descriptor.value) } : descriptor
         const before = Object.getOwnPropertyDescriptor(obj, key)
         const success = Reflect.defineProperty(obj, key, normalized)
@@ -401,11 +420,13 @@ export function createDirtyTrackingProxy(root: object, cache: DirtyTrackingCache
         return success
       },
       setPrototypeOf(obj, proto) {
+        beforeWrite?.()
         const success = Reflect.setPrototypeOf(obj, proto)
         if (success) report(obj)
         return success
       },
       preventExtensions(obj) {
+        beforeWrite?.()
         const success = Reflect.preventExtensions(obj)
         if (success) report(obj)
         return success

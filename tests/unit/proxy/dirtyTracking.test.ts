@@ -1050,6 +1050,66 @@ describe('dirtyTracking · 原型 / 可扩展性 / 描述符写入归因', () =>
   })
 })
 
+describe('dirtyTracking · destroy 守卫（beforeWrite）', () => {
+  it('守卫抛错时各写入陷阱在落地前被拦截', () => {
+    const state: AnyRecord = { n: 0, list: [1], map: new Map<string, number>(), set: new Set([1]), obj: { a: 1 } }
+    let guardOn = false
+    const cache = createDirtyTrackingCache()
+    const mutations: Keys[] = []
+    const proxy = createDirtyTrackingProxy(
+      state,
+      cache,
+      (keys) => mutations.push([...keys]),
+      () => {
+        if (guardOn) throw new Error('Cannot write state on a destroyed Store')
+      },
+    ) as AnyRecord
+    const attempt = (run: () => unknown): void => {
+      expect(run).toThrow(/destroyed Store/)
+    }
+    guardOn = true
+    attempt(() => (proxy.n = 1))
+    attempt(() => proxy.list.push(2))
+    attempt(() => proxy.map.set('k', 1))
+    attempt(() => proxy.set.add(2))
+    attempt(() => delete proxy.n)
+    attempt(() => Object.defineProperty(proxy, 'n', { value: 2 }))
+    attempt(() => Object.setPrototypeOf(proxy.obj, null))
+    attempt(() => Object.preventExtensions(proxy.obj))
+    attempt(() => (proxy.map.meta = 1))
+    expect(state).toEqual({ n: 0, list: [1], map: new Map(), set: new Set([1]), obj: { a: 1 } })
+    expect(mutations).toEqual([])
+    guardOn = false
+    proxy.n = 1
+    expect(state.n).toBe(1)
+    expect(mutations).toEqual([['n']])
+  })
+
+  it('守卫放行时行为不变；类实例方法调用也先过守卫', () => {
+    class Counter {
+      n = 0
+      inc() {
+        this.n += 1
+      }
+    }
+    const state: AnyRecord = { c: new Counter() }
+    let guardOn = false
+    const proxy = createDirtyTrackingProxy(
+      state,
+      createDirtyTrackingCache(),
+      () => {},
+      () => {
+        if (guardOn) throw new Error('Cannot write state on a destroyed Store')
+      },
+    ) as AnyRecord
+    proxy.c.inc()
+    expect(state.c.n).toBe(1)
+    guardOn = true
+    expect(() => proxy.c.inc()).toThrow(/destroyed Store/)
+    expect(state.c.n).toBe(1)
+  })
+})
+
 describe('dirtyTracking · 等值写入与无效删除不上报', () => {
   it('等值原始值赋值不上报（Object.is 相同，含 NaN）', () => {
     const { proxy, mutations } = makeHarness({ n: 0, s: 'x', nan: NaN })

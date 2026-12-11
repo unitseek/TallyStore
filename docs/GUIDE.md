@@ -63,6 +63,7 @@ store.$replaceState({ count: 0 }) // 整体替换；也接受 () => nextState
 - `$reset()` 把本模块恢复到初始状态：订阅保持有效、实例不销毁；重置前后 emit `beforeReset` /
   `afterReset` 审计事件（直接调用 reason=`'direct'`，`resetAll` 为 `'resetAll'`），loggerPlugin 会输出
   store/reason/timestamp/ok 脱敏日志，便于排查「状态被谁清空」
+- `$reset()` 不还原类实例、类型化数组等不可克隆对象的运行期修改（初始源与活状态共享同一实例，构造时开发期告警）：状态建议只用纯对象 / 数组 / Map / Set / Date / RegExp。
 - `$snapshot()` 返回深克隆副本，纯对象与原生数组递归冻结；类实例等不可克隆值保留原引用
   （不冻结、可能与活状态共享）。`$restore(snap)` 经 `$replaceState` 恢复
 - **快照不是持久化**：只覆盖撤销/草稿/检查点；跨进程/跨会话恢复必须走 `persistencePlugin` 的

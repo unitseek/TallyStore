@@ -174,3 +174,83 @@ function fallbackClone<T>(value: T, seen?: WeakMap<object, unknown>): T {
   }
   return obj as T
 }
+
+/** deepCloneState 会「保留原引用」的节点：内建类型的子类实例，以及纯对象 / 数组 / Map / Set / Date / RegExp 之外的对象 */
+function keepsReference(value: object): boolean {
+  if (value instanceof Date) return Object.getPrototypeOf(value) !== Date.prototype
+  if (value instanceof RegExp) return Object.getPrototypeOf(value) !== RegExp.prototype
+  if (value instanceof Map) return Object.getPrototypeOf(value) !== Map.prototype
+  if (value instanceof Set) return Object.getPrototypeOf(value) !== Set.prototype
+  if (Array.isArray(value)) return Object.getPrototypeOf(value) !== Array.prototype
+  const proto = Object.getPrototypeOf(value)
+  return proto !== Object.prototype && proto !== null
+}
+
+/**
+ * 找出 deepCloneState 无法克隆（保留原引用）的对象路径（先序，共享引用只报首次到达的路径）。
+ *
+ * 这些节点在「初始源」与活状态之间共享同一实例：`$reset()` 无法还原它们在运行期的修改。
+ * 函数不算（无内部状态）；Map / Set 的键与值、数组与纯对象的自有可枚举键（含符号键）按 clone 口径遍历；
+ * 读取抛错的属性（throwing getter）跳过，不在此处抛。
+ */
+export function findUnclonablePaths(value: unknown): string[] {
+  const hits: string[] = []
+  const seen = new WeakSet<object>()
+  interface Task {
+    value: unknown
+    path: string
+  }
+  const stack: Task[] = [{ value, path: '' }]
+  const childPath = (base: string, key: string | symbol): string => {
+    if (typeof key === 'symbol') return base + '[Symbol(' + (key.description ?? '') + ')]'
+    return base === '' ? key : base + '.' + key
+  }
+  const read = (holder: object, key: PropertyKey): { ok: true; value: unknown } | { ok: false } => {
+    try {
+      return { ok: true, value: (holder as Record<PropertyKey, unknown>)[key] }
+    } catch {
+      return { ok: false }
+    }
+  }
+  while (stack.length > 0) {
+    const task = stack.pop() as Task
+    const current = task.value
+    if (current === null || typeof current !== 'object' || seen.has(current)) continue
+    seen.add(current)
+    if (keepsReference(current)) {
+      hits.push(task.path === '' ? '<root>' : task.path)
+      continue
+    }
+    const children: Task[] = []
+    if (Array.isArray(current)) {
+      for (const key of Object.getOwnPropertyNames(current)) {
+        if (key === 'length') continue
+        if (!isIndexKey(key) && !Object.prototype.propertyIsEnumerable.call(current, key)) continue
+        const child = read(current, key)
+        if (child.ok) children.push({ value: child.value, path: task.path + '[' + key + ']' })
+      }
+      for (const symbol of Object.getOwnPropertySymbols(current)) {
+        if (!Object.prototype.propertyIsEnumerable.call(current, symbol)) continue
+        const child = read(current, symbol)
+        if (child.ok) children.push({ value: child.value, path: childPath(task.path, symbol) })
+      }
+    } else if (current instanceof Map) {
+      for (const [entryKey, entryValue] of current) {
+        const entryPath = task.path + '[' + String(entryKey) + ']'
+        children.push({ value: entryKey, path: entryPath })
+        children.push({ value: entryValue, path: entryPath })
+      }
+    } else if (current instanceof Set) {
+      let index = 0
+      for (const member of current) children.push({ value: member, path: task.path + '[' + index++ + ']' })
+    } else {
+      for (const key of ownEnumerableKeys(current)) {
+        const child = read(current, key)
+        if (child.ok) children.push({ value: child.value, path: childPath(task.path, key) })
+      }
+    }
+    // 逆序入栈：弹出顺序等于先序（与递归遍历一致，命中路径顺序可断言）
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i])
+  }
+  return hits
+}

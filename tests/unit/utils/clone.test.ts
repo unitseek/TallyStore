@@ -1,4 +1,4 @@
-import { deepCloneState, isIndexKey, ownEnumerableKeys } from '../../../src/core/utils/clone.js'
+import { deepCloneState, findUnclonablePaths, isIndexKey, ownEnumerableKeys } from '../../../src/core/utils/clone.js'
 
 describe('deepCloneState · 内建类型按内容重建', () => {
   it('Date / RegExp 重建为等价的新实例', () => {
@@ -292,5 +292,45 @@ describe('deepCloneState · 内建对象自有同名访问器属性', () => {
     const cloned = deepCloneState({ map, set })
     expect(Object.getOwnPropertyDescriptor(cloned.map, 'size')?.value).toBe(99)
     expect(Object.getOwnPropertyDescriptor(cloned.set, 'size')?.value).toBe(88)
+  })
+})
+
+describe('findUnclonablePaths', () => {
+  it('原始值 / null / undefined / 函数：空数组（函数无内部状态，不算风险）', () => {
+    expect(findUnclonablePaths(undefined)).toEqual([])
+    expect(findUnclonablePaths(null)).toEqual([])
+    expect(findUnclonablePaths(1)).toEqual([])
+    expect(findUnclonablePaths({ fn: () => undefined })).toEqual([])
+  })
+
+  it('类实例 / 类型化数组 / Promise：按路径报告，根为 <root>', () => {
+    class Cart {
+      items: string[] = []
+    }
+    expect(findUnclonablePaths(new Cart())).toEqual(['<root>'])
+    expect(findUnclonablePaths({ user: { cart: new Cart() }, n: 1 })).toEqual(['user.cart'])
+    expect(findUnclonablePaths({ list: [1, new Cart()] })).toEqual(['list[1]'])
+    expect(findUnclonablePaths({ buf: new Uint8Array([1]) })).toEqual(['buf'])
+    expect(findUnclonablePaths({ p: Promise.resolve(1) })).toEqual(['p'])
+  })
+
+  it('纯对象 / 数组 / Map / Set / Date / RegExp 本身可克隆：只报告其内部成员', () => {
+    class Item {}
+    expect(findUnclonablePaths({ m: new Map([['k', new Item()]]), s: new Set([new Item()]) })).toEqual(['m[k]', 's[0]'])
+    expect(findUnclonablePaths({ o: { a: 1 }, l: [1], d: new Date(0), r: /x/ })).toEqual([])
+  })
+
+  it('内建类型子类实例保留原引用：报告', () => {
+    class MyArray extends Array {}
+    class MyMap extends Map {}
+    expect(findUnclonablePaths({ a: new MyArray(), m: new MyMap() })).toEqual(['a', 'm'])
+  })
+
+  it('环安全：自引用与互引用不死循环', () => {
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    class Item {}
+    cyclic.item = new Item()
+    expect(findUnclonablePaths(cyclic)).toEqual(['item'])
   })
 })

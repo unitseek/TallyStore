@@ -190,6 +190,7 @@ guard.staleCount() // 过期判定累计次数，可交给 logger / metrics
   保留原引用（不冻结、可能仍与活状态共享）
 - `$restore(snapshot): void`：从快照恢复，内部走 `$replaceState`
 - `$reset(reason?: 'direct' | 'resetAll'): void`：重置为**初始状态**：语义 = 以构造时初始状态执行 `$replaceState`；订阅关系保持有效（无需重绑）；持久化插件经订阅把默认值写回存储（敏感草稿随之清理）。重置前后 emit `beforeReset` / `afterReset`（info = `ResetInfo`，只含 storeName / reason / timestamp，失败时 `afterReset.ok=false` 后 rethrow），loggerPlugin 默认输出审计日志。`defineStores` 聚合表另有 `resetAll()`（以 reason=`'resetAll'` 重置全部已实例化模块，实例不销毁）
+- **不可克隆对象与 `$reset`**：类实例、类型化数组、`Promise` 等不可克隆对象在初始源与活状态之间共享同一实例，`$reset()` 不会还原它们在运行期的修改；构造时开发期 `console.warn` 指出路径，建议状态只用纯对象 / 数组 / Map / Set / Date / RegExp。
 - **快照不是持久化**：`$snapshot()` 仅用于撤销、草稿与检查点，产物是内存对象，不跨页面重载、不跨进程/会话；**跨进程/跨会话恢复必须走 `persistencePlugin` + `schemaVersion`/`migrations`**，不要自己序列化快照写 storage。库**不会自动全量快照**（每次变更不克隆整棵树），也**不得把快照当 Diff 基线**——增量更新走 的写时路径追踪，不建状态镜像；快照不承诺跨版本兼容
 - `dispatch(name, ...args): R`：按名调用 action；未知 action 抛 `TallyStoreError`
 - `getter(name): R`：调用 getter，只接受一个参数；未知名字或执行失败抛 `TallyStoreError`

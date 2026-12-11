@@ -1327,3 +1327,65 @@ describe('写路径统一调度', () => {
     store.destroy()
   })
 })
+
+describe('$reset 与不可克隆对象', () => {
+  class Cart {
+    items: string[] = []
+  }
+
+  it('初始状态含类实例：开发期告警并指出路径', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createStore({ name: 'm5', state: () => ({ cart: new Cart(), n: 1 }) })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('cart'))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('$reset'))
+    store.destroy()
+    warn.mockRestore()
+  })
+
+  it('$reset 不还原类实例的修改（钉住已知限制）', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createStore({
+      name: 'm5-reset',
+      state: () => ({ cart: new Cart() }),
+      actions: {
+        add(item: string) {
+          this.state.cart.items.push(item)
+        },
+      },
+    })
+    const initial = store.getState().cart
+    store.dispatch('add', 'apple')
+    store.$reset()
+    expect(store.getState().cart).toBe(initial)
+    expect(store.getState().cart.items).toEqual(['apple'])
+    store.destroy()
+    warn.mockRestore()
+  })
+
+  it('纯对象 / 数组 / Map / Set / Date / RegExp 不告警', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const store = createStore({
+      name: 'm5-clean',
+      state: () => ({ o: { a: 1 }, l: [1], m: new Map([['k', 1]]), s: new Set([1]), d: new Date(0), r: /x/ }),
+    })
+    expect(warn).not.toHaveBeenCalled()
+    store.destroy()
+    warn.mockRestore()
+  })
+
+  it('生产模式不告警', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { createStore: createProdStore } = await import('../../../src/index.js')
+      const store = createProdStore({ name: 'm5-prod', state: () => ({ cart: new Cart() }) })
+      expect(warn).not.toHaveBeenCalled()
+      store.destroy()
+    } finally {
+      warn.mockRestore()
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

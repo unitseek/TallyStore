@@ -11,11 +11,13 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 - 文档与治理基线。
 - `ErrorCode` 现作为运行时值从主入口导出（此前仅类型；F-3 方案 A）。
 - `subscribe(listener, { pinned: true })`：声明不占订阅额度、不被驱逐的订阅（插件用）。
+- 构造期开发告警：初始状态含不可克隆对象（类实例、类型化数组、`Promise` 等）时指出路径。
 
 ### Changed
 
 - 订阅上限 `maxSubscribers` 只统计非 `pinned` 订阅；`pinned: true` 的订阅不占额度、永远不被驱逐
   （内置插件的订阅已声明 `pinned`）。
+- 文档化 `$reset()` 的已知限制：不可克隆对象与初始源共享同一实例，重置不会还原它们的修改。
 
 ### Fixed
 

@@ -16,7 +16,7 @@ import type {
 import type { Plugin as PluginType } from '../../types/plugin.js'
 import { HookSystem } from '../hooks/index.js'
 import { deepMerge, isObject, isPlainObject, PROTO_SENSITIVE_KEYS, defineOwnProperty } from '../utils/helpers.js'
-import { ownEnumerableKeys } from '../utils/clone.js'
+import { findUnclonablePaths, ownEnumerableKeys } from '../utils/clone.js'
 import { findUnserializablePaths } from '../utils/serializable.js'
 
 import { StateProxyManager } from './StateProxy.js'
@@ -756,6 +756,17 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
           ErrorCode.INVALID_CONFIG,
           '[TallyStore] Store "' + this.name + '" 初始状态含不可序列化值（函数/BigInt/Symbol/循环/DOM）：' + paths.join(', '),
           { storeName: this.name, paths },
+        )
+      }
+      // 不可克隆对象与初始源共享同一实例：$reset 无法还原它们在运行期的修改，开发期告警
+      const unclonable = findUnclonablePaths(resolvedState)
+      if (unclonable.length > 0) {
+        console.warn(
+          '[TallyStore][' +
+            this.name +
+            '] 初始状态含不可克隆对象：' +
+            unclonable.join(', ') +
+            '。$reset() 无法还原这些对象在运行期的修改（初始源与活状态共享同一实例）；建议状态只用纯对象 / 数组 / Map / Set / Date / RegExp',
         )
       }
     }

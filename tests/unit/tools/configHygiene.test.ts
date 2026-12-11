@@ -51,6 +51,17 @@ describe('仓库配置卫生（low backlog 批）', () => {
     expect(content).toMatch(/^\*\.ps1\s+text eol=crlf$/m)
   })
 
+  it('CI 与 Docs Check：push 触发分支为 [main, develop]（develop 是主开发分支，直推也要跑门禁）', () => {
+    for (const workflow of ['.github/workflows/ci.yml', '.github/workflows/docs-check.yml']) {
+      const lines = read(workflow).split(/\r?\n/)
+      const pushIndex = lines.findIndex((line) => line.trim() === 'push:')
+      expect(pushIndex).toBeGreaterThanOrEqual(0)
+      const branchesLine = lines.slice(pushIndex + 1, pushIndex + 4).find((line) => line.trim().startsWith('branches:')) ?? ''
+      const branches = (branchesLine.match(/\[(.*)\]/) ?? [])[1]?.split(',').map((branch) => branch.trim()) ?? []
+      expect(branches).toEqual(['main', 'develop'])
+    }
+  })
+
   it('CI：仅 PR 取消旧运行；push 按 SHA 分组；SBOM 缺失必须让 job 失败', () => {
     const ci = read('.github/workflows/ci.yml')
     const lines = ci.split(/\r?\n/)

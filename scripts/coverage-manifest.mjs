@@ -40,12 +40,9 @@ const CORE_MODULES = [
   { name: 'visibility', file: 'src/integrations/visibility.ts' },
   { name: 'with-store', file: 'src/integrations/with-store.ts' },
   { name: 'mapping', file: 'src/integrations/mapping.ts' },
-  { name: 'host-config', file: 'src/integrations/host-config.ts' },
-  { name: 'serializable-guard', file: 'src/integrations/serializable-guard.ts' },
   { name: 'mapper', file: 'src/integrations/mapper.ts' },
-  { name: 'writer', file: 'src/integrations/writer.ts' },
-  { name: 'payload-guard', file: 'src/integrations/payload-guard.ts' },
-  { name: 'actions', file: 'src/integrations/actions.ts' },
+  { name: 'host', file: 'src/integrations/host.ts' },
+  { name: 'delivery', file: 'src/integrations/delivery.ts' },
 ]
 
 const normalize = (value) => value.replace(/\\/g, '/')

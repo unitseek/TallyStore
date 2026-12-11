@@ -3,7 +3,7 @@
 import type { Store, State, Actions, Getters } from '../types/store.js'
 import type { AppThis, ConnectOptions, WithPageThis } from '../types/plugin.js'
 import { resolveMappings, assertConnectOptions, assertStore, validateMappingDeclarations } from './mapping.js'
-import { copyConfigPreservingPrototype, copyOwnEntries } from './host-config.js'
+import { copyConfigPreservingPrototype, copyOwnEntries } from './host.js'
 import { connectHost } from './connect.js'
 import { wrapVisibilityLifecycles } from './visibility.js'
 import { isProduction } from '../core/store/utils.js'

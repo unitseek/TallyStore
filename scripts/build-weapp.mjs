@@ -42,8 +42,8 @@ const walkFiles = async (dir, accept) => {
 const isSourceModule = (name) => name.endsWith('.ts') && !name.endsWith('.d.ts')
 const isJsModule = (name) => name.endsWith('.js')
 
-/** 纯类型模块：相对路径中任一目录段为 types（含嵌套，如 src/plugins/types/x.ts） */
-const isTypeOnlyModule = (relative) => relative.split(path.sep).slice(0, -1).includes('types')
+/** 纯类型模块：相对路径中任一目录段为 types（含嵌套，如 src/plugins/types/x.ts），或文件名本身为 types.ts */
+const isTypeOnlyModule = (relative) => relative.split(path.sep).slice(0, -1).includes('types') || path.basename(relative) === 'types.ts'
 
 const files = await walkFiles(srcDir, isSourceModule)
 // 单独执行 build:weapp 也必须从干净目录开始，避免已删除模块的旧产物残留并被发布

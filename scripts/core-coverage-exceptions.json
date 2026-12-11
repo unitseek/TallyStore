@@ -109,16 +109,16 @@
       "owner": "fix-integrations"
     },
     {
-      "file": "src/integrations/writer.ts",
-      "line": 55,
+      "file": "src/integrations/delivery.ts",
+      "line": 56,
       "metric": "branches",
       "kind": "defensive",
       "reason": "微任务调度回调中 batch===undefined 的僵尸守卫：pending 被 flushNow 清除与 generation 递增同源，token 检查已拦截陈旧调度，分支不可达",
       "owner": "fix-integrations"
     },
     {
-      "file": "src/integrations/writer.ts",
-      "line": 56,
+      "file": "src/integrations/delivery.ts",
+      "line": 57,
       "metric": "statements",
       "kind": "defensive",
       "reason": "同上：batch 为空时提前 return",

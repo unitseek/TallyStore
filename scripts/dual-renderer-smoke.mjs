@@ -14,6 +14,8 @@
  *   真实结果由发布负责人按 docs/quality/dual-renderer-smoke.md 补录，不得把模拟结果填成真实结果。
  *
  * 用法：pnpm run smoke:dual-renderer（需先 pnpm run build 生成 dist-weapp）
+ * 可选参数：--stdout-file <文件>（直接读取 host-smoke 输出文本，不 spawn、不检查 dist；测试用夹具）、
+ *           --output <文件>（结果 JSON 路径，缺省 coverage/dual-renderer-smoke.json）
  */
 
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -24,7 +26,22 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
 const coverageDir = path.join(repoRoot, 'coverage')
-const outputPath = path.join(coverageDir, 'dual-renderer-smoke.json')
+/** 每组渲染器至少要有 1 条检查项：空结果（0/0）不能判通过 */
+const MIN_CHECKS_PER_GROUP = 1
+
+function argValue(name) {
+  const index = process.argv.indexOf(name)
+  if (index === -1) return undefined
+  const value = process.argv[index + 1]
+  if (value === undefined || value.startsWith('--')) {
+    console.error('[dual-renderer-smoke] 参数 ' + name + ' 缺少取值')
+    process.exit(1)
+  }
+  return path.resolve(value)
+}
+
+const stdoutFile = argValue('--stdout-file')
+const outputPath = argValue('--output') ?? path.join(coverageDir, 'dual-renderer-smoke.json')
 const hostSmokePath = path.join(repoRoot, 'examples/miniprogram/e2e/host-smoke.mjs')
 const distEntry = path.join(repoRoot, 'dist-weapp/index.js')
 
@@ -105,7 +122,7 @@ const environment = {
 }
 
 let payload
-if (!fs.existsSync(distEntry)) {
+if (stdoutFile === undefined && !fs.existsSync(distEntry)) {
   payload = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -123,19 +140,24 @@ if (!fs.existsSync(distEntry)) {
     notes,
     ok: false,
   }
-  fs.mkdirSync(coverageDir, { recursive: true })
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true })
   fs.writeFileSync(outputPath, JSON.stringify(payload, null, 2) + '\n')
   console.error('[dual-renderer-smoke] 缺少 dist-weapp/index.js，请先运行 pnpm run build；已写入待执行记录 ' + path.relative(repoRoot, outputPath))
   process.exit(1)
 }
 
 const startedAt = new Date().toISOString()
-const result = spawnSync(process.execPath, [hostSmokePath], { cwd: repoRoot, encoding: 'utf8', timeout: 180000 })
+const result =
+  stdoutFile === undefined
+    ? spawnSync(process.execPath, [hostSmokePath], { cwd: repoRoot, encoding: 'utf8', timeout: 180000 })
+    : { status: 0, stdout: fs.readFileSync(stdoutFile, 'utf8'), stderr: '' }
 const checks = parseChecks(result.stdout ?? '')
 const skylineChecks = checks.filter((check) => check.label.startsWith('Skyline'))
 const webviewChecks = checks.filter((check) => !check.label.startsWith('Skyline'))
+const groupsCovered = webviewChecks.length >= MIN_CHECKS_PER_GROUP && skylineChecks.length >= MIN_CHECKS_PER_GROUP
 const simulated = {
-  ok: result.status === 0 && checks.every((check) => check.status === 'pass'),
+  // 两组渲染器都必须有检查项：checks.every 对空数组恒真，0/0 曾被判为通过
+  ok: result.status === 0 && checks.every((check) => check.status === 'pass') && groupsCovered,
   exitCode: result.status,
   webview: summarize(webviewChecks),
   skyline: summarize(skylineChecks),
@@ -147,13 +169,16 @@ payload = {
   generatedAt: startedAt,
   gitHead: readGitHead(),
   environment,
-  source: { script: 'examples/miniprogram/e2e/host-smoke.mjs', command: 'node examples/miniprogram/e2e/host-smoke.mjs' },
+  source: {
+    script: 'examples/miniprogram/e2e/host-smoke.mjs',
+    command: stdoutFile === undefined ? 'node examples/miniprogram/e2e/host-smoke.mjs' : '--stdout-file ' + path.relative(repoRoot, stdoutFile),
+  },
   simulated,
   combinations,
   notes,
   ok: simulated.ok,
 }
-fs.mkdirSync(coverageDir, { recursive: true })
+fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 fs.writeFileSync(outputPath, JSON.stringify(payload, null, 2) + '\n')
 
 console.log(
@@ -172,5 +197,16 @@ console.log('[dual-renderer-smoke] 输出：' + path.relative(repoRoot, outputPa
 
 if (!simulated.ok) {
   console.error('[dual-renderer-smoke] host-smoke 失败：' + (simulated.stderrTail ?? 'see demo harness output'))
+  if (!groupsCovered) {
+    console.error(
+      '[dual-renderer-smoke] 渲染器分组检查项不足：WebView ' +
+        webviewChecks.length +
+        ' 项、Skyline ' +
+        skylineChecks.length +
+        ' 项（每组至少 ' +
+        MIN_CHECKS_PER_GROUP +
+        ' 项），不能判通过',
+    )
+  }
   process.exit(1)
 }

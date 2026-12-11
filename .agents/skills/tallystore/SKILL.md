@@ -67,7 +67,8 @@ TallyStore 是原生微信小程序的状态管理库：Store + 三端集成 + �
    `ReferenceError`，探测全局一律 `globalThis.xxx` + `try/catch` →
    [`§4`](./references/core-semantics.md#4-运行环境与生产模式)
 10. **三端集成是 `(store, options)` 两参数**：`withPageStore(store, { mapState: [...] })({...})`。
-    写成单对象 `withPageStore({ store, ... })` **不报错**，但映射为空、零订阅。只有
+    写成单对象 `withPageStore({ store, ... })` 会在装饰期抛 `TypeError`（提示两参数写法，开发期与
+    生产期一致）。只有
     `mapState` / `mapGetters` / `mapActions` 三个映射：不会把 Store 挂到 `this`，也不会在
     `onShow` 时自动重放状态。重复 `onLoad` / `attached` / `onLaunch` 会先清旧绑定再建；组件生命周期
     必须写在 `lifetimes` / `pageLifetimes` 内，写在顶层的 `attached` / `detached` 不会执行 →
@@ -173,8 +174,8 @@ dispatch / getter 的「找不到 / 执行失败」抛 `TallyStoreError`（按 `
 
 - **`Cannot find module` / 子路径找不到**：子路径只有四个（见规则 2），深链不可用
 - **`require is not defined`**：用 Node 加载了 `dist-weapp/`，或配置按 ESM 解析了 CJS 产物
-- **页面 `this.data` 恒为初始值、映射的 `this.xxx` 是 `undefined`**：集成写成了单对象
-  `{ store, ... }`，改成 `(store, options)` 两参数（规则 10）
+- **装饰期抛 `TypeError: first argument must be a Store created by createStore() …`**：集成写成了
+  单对象 `{ store, ... }`，改成 `(store, options)` 两参数（规则 10）
 - **直接改 state 不生效或被警告**：必须经写入口；开发期抛错、生产期按 `productionHandler` 处理
 - **异步 dispatch 的通知次数变多**：默认就是多次（同步段补发 + `await` 后逐次 + settle 补发），
   不要按次数断言；`notify.async` 只合并同一 tick，`onlyOnChange` 只去重补发（规则 5）

@@ -21,6 +21,7 @@ import {
   type ErrorReportingStore,
   HOST_RESERVED_ACTIONS,
   validateMappingDeclarations,
+  assertStore,
 } from './utils.js'
 import { connectHost, disconnectHost } from './connect.js'
 import { wrapVisibilityLifecycles } from './visibility.js'
@@ -114,6 +115,7 @@ export function withPageStore<S extends State, A extends Actions, G extends Gett
   store: Store<S, A, G>,
   options: O = {} as O,
 ) {
+  assertStore(store, 'withPageStore')
   assertConnectOptions(options)
   //  装饰期早失败：开发期在此抛出（早于页面注册）；生产期的剔除+上报统一走绑定期，避免双报
   if (!isProduction()) {
@@ -433,6 +435,7 @@ export function withComponentStore<S extends State, A extends Actions, G extends
   componentConfig: WithComponentThis<C, ComponentThis<S, A, G, O, ComponentOwnMethods<C>>>,
 ) => ComponentConfig<S, A, G, O, ComponentOwnMethods<C>> &
   Omit<C, 'data' | 'methods'> & { data: (C extends { data: infer D } ? D : object) & ExtractPageData<S, O, G> } {
+  assertStore(store, 'withComponentStore')
   assertConnectOptions(options)
   //  装饰期得到「净化后的声明映射」：开发期非法映射在此早失败；生产期静默剔除，
   // 上报统一留给 attached 的 connectHost（避免同一非法键被上报两次）。

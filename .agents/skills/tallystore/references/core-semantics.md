@@ -106,8 +106,8 @@
 
 签名是 `(store, options)` **两参数**，返回宿主配置包装器：
 `withPageStore(store, { mapState: ['count'] })({ onLoad() {} })`。
-写成单对象 `withPageStore({ store, mapState: ['count'] })` **不报错**，但 `store` 被当成未知选项丢掉、
-映射为空、零订阅且没有告警：症状是 `this.data` 恒为初始值、映射的 `this.xxxAction` 为 `undefined`。
+写成单对象 `withPageStore({ store, mapState: ['count'] })` 会在装饰期抛 `TypeError`
+（`first argument must be a Store created by createStore() …`，提示两参数写法；开发期与生产期一致）。
 
 - 映射只有 `mapState` / `mapGetters` / `mapActions`；数组形式键名不变，对象形式是「本地名 → store
   名 / action 名」

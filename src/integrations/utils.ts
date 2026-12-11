@@ -91,6 +91,32 @@ interface MappableOptions {
   mapActions?: ReadonlyArray<PropertyKey> | Record<string, PropertyKey>
 }
 
+/**
+ * 装饰期校验 store 形参：单对象写法 `withPageStore({ store, ... })` 在这里响亮失败并提示两参数签名。
+ * 结构性误用抛 TypeError，开发期与生产期一致（不依赖 isProduction）。
+ */
+export function assertStore(store: unknown, label: string): void {
+  const candidate = store as { getState?: unknown; subscribe?: unknown; dispatch?: unknown } | null
+  if (
+    store === null ||
+    typeof store !== 'object' ||
+    typeof candidate?.getState !== 'function' ||
+    typeof candidate?.subscribe !== 'function' ||
+    typeof candidate?.dispatch !== 'function'
+  ) {
+    const kind = store === null ? 'null' : typeof store
+    throw new TypeError(
+      '[TallyStore] ' +
+        label +
+        ': first argument must be a Store created by createStore() (received ' +
+        kind +
+        '); did you mean ' +
+        label +
+        '(store, options)?',
+    )
+  }
+}
+
 /** 装饰期校验连接选项：早失败优于 onLoad/attached 里才抛 */
 export function assertConnectOptions(options: unknown): void {
   // 结构性误用（非对象/数组）保持 TypeError；语义性取值非法用 INVALID_CONFIG 码

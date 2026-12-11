@@ -1324,3 +1324,46 @@ describe('withPageStore：$patch 就地合并的别名键下发', () => {
     store.destroy()
   })
 })
+
+describe('withPageStore / withComponentStore · store 形参校验', () => {
+  type LooseEntry = (a: unknown) => (c: object) => object
+
+  it('单对象形态抛带两参数提示的 TypeError', () => {
+    const store = createCounterStore()
+    const single = { store, mapState: ['count'] }
+    expect(() => (withPageStore as unknown as LooseEntry)(single)({ data: {} })).toThrow(
+      /withPageStore: first argument must be a Store created by createStore\(\).*did you mean withPageStore\(store, options\)\?/,
+    )
+    expect(() => (withComponentStore as unknown as LooseEntry)(single)({ data: {}, methods: {} })).toThrow(
+      /withComponentStore: first argument must be a Store created by createStore\(\).*did you mean withComponentStore\(store, options\)\?/,
+    )
+    store.destroy()
+  })
+
+  it('null / undefined / 普通对象作为 store 同样抛 TypeError', () => {
+    for (const bad of [null, undefined, {}]) {
+      expect(() => (withPageStore as unknown as LooseEntry)(bad)({ data: {} })).toThrow(/first argument must be a Store/)
+    }
+  })
+
+  it('两参数形态不受影响（回归）', () => {
+    const store = createCounterStore()
+    const page = decoratePage(store, { mapState: ['count'] }, { data: {} })
+    expect(typeof page.onLoad).toBe('function')
+    store.destroy()
+  })
+
+  it('生产模式同样抛 TypeError', async () => {
+    jest.resetModules()
+    process.env.NODE_ENV = 'production'
+    try {
+      const { withPageStore: prod } = await import('../../../src/integrations/with-store.js')
+      const store = createCounterStore()
+      expect(() => (prod as unknown as LooseEntry)({ store, mapState: ['count'] })({ data: {} })).toThrow(/first argument must be a Store/)
+      store.destroy()
+    } finally {
+      delete process.env.NODE_ENV
+      jest.resetModules()
+    }
+  })
+})

@@ -337,6 +337,8 @@ addSensitiveKeyPatterns(['employeeno']) // 扩展业务敏感键（需走评审�
 
 ## 小程序集成
 
+三端集成是 `(store, options)` 两参数；写成单对象 `withPageStore({ store, ... })` 会在装饰期抛 `TypeError`（提示两参数写法，开发期与生产期一致）。
+
 三者签名一致：`(store, options?) => (hostConfig) => 增强后的 hostConfig`。只有三类映射：
 
 - `mapState`（`readonly (keyof S)[] | Record<string, keyof S>`）：数组不改名，对象可重命名

@@ -2,7 +2,7 @@
 
 import type { Store, State, Actions, Getters } from '../types/store.js'
 import type { AppThis, ConnectOptions, WithPageThis } from '../types/plugin.js'
-import { resolveMappings, copyConfigPreservingPrototype, copyOwnEntries, assertConnectOptions, validateMappingDeclarations } from './utils.js'
+import { resolveMappings, copyConfigPreservingPrototype, copyOwnEntries, assertConnectOptions, assertStore, validateMappingDeclarations } from './utils.js'
 import { connectHost } from './connect.js'
 import { wrapVisibilityLifecycles } from './visibility.js'
 import { isProduction } from '../core/store/utils.js'
@@ -66,6 +66,7 @@ export function withAppStore<S extends State, A extends Actions, G extends Gette
   store: Store<S, A, G>,
   options: O = {} as O,
 ) {
+  assertStore(store, 'withAppStore')
   assertConnectOptions(options)
   //  装饰期早失败（口径同 Page/Component）
   if (!isProduction()) {

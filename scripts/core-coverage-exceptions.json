@@ -78,7 +78,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 94,
+      "line": 95,
       "metric": "branches",
       "kind": "defensive",
       "reason": "生命周期清理失败的生产分支（!isProduction() 为 false）：单测进程恒为开发环境，生产分支由生产模式冒烟覆盖同类口径",
@@ -86,7 +86,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 98,
+      "line": 99,
       "metric": "branches",
       "kind": "defensive",
       "reason": "清理错误非 Error 实例的归一化分支（error instanceof Error 为 false）：现有用例只抛 Error，防御性",
@@ -94,7 +94,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 213,
+      "line": 215,
       "metric": "branches",
       "kind": "defensive",
       "reason": "保留 action 名冲突告警的生产分支（!isProduction() 为 false），单测进程不可达",
@@ -102,7 +102,7 @@
     },
     {
       "file": "src/integrations/with-store.ts",
-      "line": 400,
+      "line": 402,
       "metric": "branches",
       "kind": "defensive",
       "reason": "实例成员不可重定义告警的生产分支（!isProduction() 为 false），单测进程不可达",
@@ -118,7 +118,7 @@
     },
     {
       "file": "src/integrations/utils.ts",
-      "line": 595,
+      "line": 621,
       "metric": "branches",
       "kind": "defensive",
       "reason": "微任务调度回调中 batch===undefined 的僵尸守卫：pending 被 flushNow 清除与 generation 递增同源，token 检查已拦截陈旧调度，分支不可达",
@@ -126,7 +126,7 @@
     },
     {
       "file": "src/integrations/utils.ts",
-      "line": 596,
+      "line": 622,
       "metric": "statements",
       "kind": "defensive",
       "reason": "同上：batch 为空时提前 return",

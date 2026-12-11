@@ -374,3 +374,16 @@ describe('配置对象原型保留与原型污染防护', () => {
     store.destroy()
   })
 })
+
+describe('withAppStore · store 形参校验', () => {
+  it('单对象形态抛带两参数提示的 TypeError；两参数形态不受影响', () => {
+    const store = createCounterStore()
+    const single = { store, mapState: ['count'] }
+    expect(() => (withAppStore as unknown as (a: unknown) => (c: object) => object)(single)({ globalData: {} })).toThrow(
+      /withAppStore: first argument must be a Store created by createStore\(\).*did you mean withAppStore\(store, options\)\?/,
+    )
+    const app = (withAppStore as unknown as (a: unknown, b?: unknown) => (c: object) => DecoratedApp)(store, { mapState: ['count'] })({ globalData: {} })
+    expect(typeof app.onLaunch).toBe('function')
+    store.destroy()
+  })
+})

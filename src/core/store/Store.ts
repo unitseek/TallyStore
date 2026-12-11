@@ -522,8 +522,10 @@ export class Store<S extends State = State, A extends Actions = Actions, G exten
    *
    * readOnly 标记为只读订阅（仅读取状态、不修改）：当 Store 仅有只读订阅者时，
    * 通知路径跳过整棵状态树的深拷贝，显著降低大状态下的通知开销。
+   * pinned 标记不占 maxSubscribers 额度、永远不被驱逐（插件用）；必须与 Store 接口签名一致，
+   * 否则 createStore 返回的类类型不接受该选项。
    */
-  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean }): () => void {
+  subscribe(listener: StateListener<S>, options?: { readOnly?: boolean; pinned?: boolean }): () => void {
     if (this._destroyed) {
       throw new Error('[TallyStore] Cannot call subscribe on a destroyed Store')
     }

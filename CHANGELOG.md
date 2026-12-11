@@ -40,6 +40,8 @@ TallyStore 遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
   枚举补全 `'subscribe'` / `'restore'` 与钩子名。
 - `notify.async` 下监听器内无条件写入不再形成无界微任务循环：最多连续 8 轮，超出经
   `onError('notify')` 上报并丢弃该轮。
+- `Store` 类签名的 `subscribe` 补上 `pinned` 选项（此前只有 `Store` 接口签名有，`createStore`
+  返回的类类型不接受该选项；由新增的发布声明消费者视角类型检查发现）。
 
 ## [0.1.0] - 2026-10-28
 

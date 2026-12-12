@@ -144,10 +144,11 @@ pnpm run e2e:devtools # 可选：需要 miniprogram-automator 与开发者工具
 
 ## 采用等级
 
-**S1 独立可嵌入**：可作为 npm 依赖嵌入原生微信小程序，不依赖 UnitSeek Java 矩阵或 Armatura。
+**S1 独立可嵌入**：可作为 npm 依赖嵌入原生微信小程序。
 
-- 适用场景：原生微信小程序的状态管理、持久化与调试。
-- 不适用场景：Node、浏览器、Taro、uni-app 或需要 Java 宿主运行时的场景。
+适用场景：原生微信小程序的状态管理、持久化与调试。
+
+不适用场景：Node、浏览器、Taro、uni-app。
 
 ## 边界与环境
 

@@ -1,6 +1,6 @@
 {
   "name": "@unitseek/tallystore",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "原生微信小程序状态管理库：Store + 页面/组件/App 集成 + 持久化，零运行时依赖",
   "type": "module",
   "miniprogram": "dist-weapp",

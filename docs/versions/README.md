@@ -17,7 +17,7 @@
 
 | 版本         | 文档入口                           | 全文快照         | 状态     |
 | ------------ | ---------------------------------- | ---------------- | -------- |
-| v0.2（当前） | [v0.2/README.md](./v0.2/README.md) | Git tag `v0.2.0` | current  |
+| v0.2（当前） | [v0.2/README.md](./v0.2/README.md) | Git tag `v0.2.1` | current  |
 | v0.1         | [v0.1/README.md](./v0.1/README.md) | Git tag `v0.1.0` | previous |
 
-> 说明：`v0.2.0` tag 已创建；[v0.2 版本页](./v0.2/README.md) 指向该 tag 快照。
+> 说明：`v0.2.0` / `v0.2.1` tag 已创建；[v0.2 版本页](./v0.2/README.md) 指向最新 tag 快照。

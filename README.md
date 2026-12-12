@@ -10,6 +10,11 @@ TallyStore 是一个只面向原生微信小程序的状态管理库：零运行
 
 > **从 v0.1 升级？** 持久化的 `filter` 改为类型层必填，运行时行为不变；按 [MIGRATION](./docs/MIGRATION.md) 补齐即可。
 
+## 目录
+
+- [它解决什么](#它解决什么) · [安装](#安装) · [快速开始](#快速开始) · [示例](#示例) · [能力地图](#能力地图)
+- [采用等级](#采用等级) · [边界与环境](#边界与环境) · [质量](#质量) · [文档](#文档) · [社区与贡献](#社区与贡献) · [许可](#许可)
+
 ## 它解决什么
 
 小程序逻辑层没有 `localStorage`、没有 `window`，也不保证有打包器。TallyStore 把状态管理收敛成四件事：
@@ -34,10 +39,9 @@ pnpm add @unitseek/tallystore
 
 三步接入：创建 Store、接入页面、在开发者工具里构建 npm。持久化是可选的第四步。
 
-### 1. 创建 Store
+### 1. 创建 Store（`store/counter.ts`）
 
 ```ts
-// store/counter.ts
 import { createStore } from '@unitseek/tallystore'
 
 export const counter = createStore({
@@ -54,10 +58,9 @@ export const counter = createStore({
 })
 ```
 
-### 2. 接入页面
+### 2. 接入页面（`pages/index/index.ts`）
 
 ```ts
-// pages/index/index.ts
 import { withPageStore } from '@unitseek/tallystore'
 import { counter } from '../../store/counter'
 
@@ -74,8 +77,9 @@ Page(
 )
 ```
 
+页面模板 `pages/index/index.wxml`：
+
 ```xml
-<!-- pages/index/index.wxml -->
 <view>{{count}} / {{doubled}}</view>
 <button bindtap="increment">+1</button>
 ```
@@ -104,6 +108,27 @@ counter.use(
 上报后禁用持久化（零 storage 调用）。显式关闭请传 `filter: false`（不读 storage、不恢复、不写盘/清理）。
 从旧版本升级时按 [MIGRATION](./docs/MIGRATION.md) 补显式 `filter`。
 
+## 示例
+
+[`examples/miniprogram`](./examples/miniprogram) 是可直接用微信开发者工具打开的原生 demo：
+全局 store + App / Page / Component 三类集成 + 持久化 / 日志 / 指标插件。
+
+`miniprogram_npm` 由微信开发者工具「构建 npm」生成（不入库）。首次使用先安装 demo 依赖：
+
+```bash
+cd examples/miniprogram
+npm install --install-links # 安装 file:../.. 依赖
+```
+
+然后在开发者工具里导入 `examples/miniprogram` 并执行「工具 → 构建 npm」。仓库侧的验证命令：
+
+```bash
+pnpm run e2e # 宿主模拟 e2e（不依赖开发者工具，CI 运行）
+pnpm run e2e:devtools # 可选：需要 miniprogram-automator 与开发者工具 CLI
+```
+
+修改库源码后重新 `pnpm run build` 并重新安装/构建；详见 [示例 README](./examples/miniprogram/README.md)。
+
 ## 能力地图
 
 只有下面四个入口，没有别的子路径：
@@ -126,6 +151,8 @@ counter.use(
 
 ## 边界与环境
 
+使用前需要知道的边界、运行时差异与构建约束。
+
 ### 设计边界
 
 - **宿主**：只支持原生微信小程序；不做跨端适配，也不提供供打包器使用的运行时入口
@@ -146,28 +173,11 @@ counter.use(
 - **`typeof` 陷阱**：小程序沙箱里读未声明标识符连 `typeof` 都抛 `ReferenceError`；探测全局请用 `globalThis.xxx` + `try/catch`
 - **分包**：`project.config.json` 的 `packNpmManually` + `miniprogramNpmDistDir` 可把 `miniprogram_npm` 挪进分包
 
-## 示例
-
-[`examples/miniprogram`](./examples/miniprogram) 是可直接用微信开发者工具打开的原生 demo：
-全局 store + App / Page / Component 三类集成 + 持久化 / 日志 / 指标插件。
-
-`miniprogram_npm` 由微信开发者工具「构建 npm」生成（不入库）。首次使用先安装 demo 依赖：
-
-```bash
-cd examples/miniprogram
-npm install --install-links # 安装 file:../.. 依赖
-```
-
-然后在开发者工具里导入 `examples/miniprogram` 并执行「工具 → 构建 npm」。仓库侧的验证命令：
-
-```bash
-pnpm run e2e # 宿主模拟 e2e（不依赖开发者工具，CI 运行）
-pnpm run e2e:devtools # 可选：需要 miniprogram-automator 与开发者工具 CLI
-```
-
-修改库源码后重新 `pnpm run build` 并重新安装/构建；详见 [示例 README](./examples/miniprogram/README.md)。
+---
 
 ## 质量
+
+仓库自身的测试、文档与体积门禁：
 
 - 单元/行为测试覆盖 Store、通知中枢、状态代理、集成层与插件；CI 有覆盖率阈值
 - 宿主模拟 e2e 覆盖 App / Page / Component、持久化与 Skyline 合并；文档有链接与 API 一致性门禁
@@ -189,12 +199,16 @@ pnpm run bench:compare # 与基线比较，超容差的 case 报告并失败
 
 ## 文档
 
-- 入门：[docs/README.md](./docs/README.md)（文档索引与阅读路径）、[docs/GUIDE.md](./docs/GUIDE.md)（概念与完整用法）
+按用途分组，完整索引见 [docs/README.md](./docs/README.md)：
+
+- 入门：[docs/GUIDE.md](./docs/GUIDE.md)（概念与完整用法）
 - 参考：[docs/API.md](./docs/API.md)（入口、签名与默认值）、[docs/COMPATIBILITY.md](./docs/COMPATIBILITY.md)（兼容性与运行环境）、[docs/PERFORMANCE.md](./docs/PERFORMANCE.md)（性能模型与优化建议）
 - 深入：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（分层、目录职责与关键取舍）、[docs/RECIPES.md](./docs/RECIPES.md)（常见场景配方）、[docs/MIGRATION.md](./docs/MIGRATION.md)（globalData 迁移指南）
 - 工程：[CONTRIBUTING.md](./CONTRIBUTING.md)（本地开发与发布）、[docs/RELEASE.md](./docs/RELEASE.md)（发布流程与版本策略）、[docs/TEAM-RULES.md](./docs/TEAM-RULES.md)（团队规范与 CR 清单）、[CHANGELOG.md](./CHANGELOG.md)（版本变更）
 
 面向 AI 助手的检索型参考在 [.agents/skills/tallystore](./.agents/skills/tallystore)：规则、常见坑与文件指针。
+
+---
 
 ## 社区与贡献
 
